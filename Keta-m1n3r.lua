@@ -7950,7 +7950,7 @@ return {
     { "1.1", "CSpy been renamed to Ketamine, added Script scanner & http spy." },
     { "1.2", "Fixed lags who been caused by Script scanner & improved it's speed, added ability to hook arguments in remote & event spies." },
     { "1.3", "Added changelogs, fixed http spy error (not fatal) on bad executors, added memory scanner. <b>Now unavailable pages such as memory scanner not visible on unsupported executors.</b>" },
-    { "2.0", "Keta-m1n3r Release: modernized dark IDE UI/UX, pickaxe rebrand, quick minimize floating pill (Ctrl toggle), Script Scanner exporter, dedicated Asset Explorer & Exporter (Studio .rbxmx + JSON, Workspace/Storage scopes & attribute presets), spy pause/reset/replay controls, and major bug/leak fixes." },
+    { "2.0", "Keta-m1n3r Release: modernized dark IDE UI/UX, pickaxe rebrand, quick minimize floating pill (~ toggle), Script Scanner exporter, dedicated Asset Explorer & Exporter (Studio .rbxmx + JSON, Workspace/Storage scopes & attribute presets), spy pause/reset/replay controls, and major bug/leak fixes." },
     { "2.1", "Unified Network & Event Inspector: condensed Remote Spy, Event Spy, and HTTP Spy into a single tabbed DevTools workbench with live Edit & Resend, real-time Intercept (Hold / Edit / Forward / Drop), exact Response & latency viewer, Repeat burst replay, and a dedicated Rules manager." }
 }
     end;
@@ -15974,7 +15974,7 @@ do
         hint.BackgroundColor3 = themePalette.surface
         hint.BackgroundTransparency = 0.25
         hint.BorderSizePixel = 0
-        hint.Text = "Ctrl: Toggle"
+        hint.Text = "~: Toggle"
         hint.TextColor3 = themePalette.textMuted
         hint.TextScaled = true
         hint.FontFace = Font.new("rbxasset://fonts/families/Ubuntu.json", Enum.FontWeight.Medium, Enum.FontStyle.Normal, false)
@@ -16440,7 +16440,7 @@ cons[#cons + 1] = game:GetService("Players").PlayerRemoving:Connect(function(plr
 end)
 
 cons[#cons+1] = uis.InputBegan:Connect(function(input, buzy)
-    if buzy or input.KeyCode ~= Enum.KeyCode.LeftControl and input.KeyCode ~= Enum.KeyCode.RightControl then return end
+    if buzy or (input.KeyCode ~= Enum.KeyCode.Backquote and input.KeyCode ~= Enum.KeyCode.Tilde) then return end
     if isMinimized then
         maximize()
     else

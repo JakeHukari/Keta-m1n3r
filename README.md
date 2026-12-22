@@ -36,7 +36,7 @@ loadstring(game:HttpGet("https://raw.githubusercontent.com/JakeHukari/Keta-m1n3r
 | **Live Traffic Control** | Passive logging + basic outgoing argument hooks | **Edit & Resend** Lua payload editor, **Real-Time Intercept** (Hold / Edit / Forward / Drop), **Response & Latency** viewer, **Repeat / Burst Replay**, pause/reset controls, and a dedicated **Rules Manager** |
 | **Asset Extraction** | Not included | **Dedicated Asset Explorer & Exporter** — browse by Types, Folders, or Items across `All`, `Workspace`, or `Storage` scopes, filter by datatype/class/attributes/tags, and export to **Roblox Studio `.rbxmx`** and **JSON** |
 | **Script Scanner** | Keyword search & view single scripts | Adds **Bulk Script Exporter** to export either all scanned scripts or only keyword matches into `KetaM1n3r/Exports/<PlaceId>` |
-| **UI / UX** | Original Ketamine theme & standard minimize | Modernized dark IDE theme, custom pickaxe branding (auto-cached logo), hover micro-interactions, and a **draggable quick-minimize floating pill** (`Ctrl` toggle) |
+| **UI / UX** | Original Ketamine theme & standard minimize | Modernized dark IDE theme, custom pickaxe branding (auto-cached logo), hover micro-interactions, and a **draggable quick-minimize floating pill** (`~` toggle) |
 | **Stability** | Occasional connection/memory leaks | Major bug fixes, safer cleanup on close, and improved executor compatibility |
 
 ### Core Modules Included

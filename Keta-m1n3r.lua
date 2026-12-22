@@ -7999,12 +7999,13 @@ return function(shared, page)
     local logSpeed = shared:AddObject({ })
     local logs = shared:AddObject({ })
     local limit = 4
+    local paused = false
 
     local function appendLog() -- never call that function inside the hooked function, because it will lack capabilities and cause an error
         if #logStack == 0 then return end
 
         local success, name, event, args, caller, got = pcall(pop)
-        if not success or ignore[event.Name] or ignore[event] or settings.Ignore_spammy_logs and ((tonumber(logSpeed[event]) or 0) > limit or (tonumber(logSpeed[event.Name]) or 0) > limit) then return end
+        if paused or not success or ignore[event.Name] or ignore[event] or settings.Ignore_spammy_logs and ((tonumber(logSpeed[event]) or 0) > limit or (tonumber(logSpeed[event.Name]) or 0) > limit) then return end
         local n = event.Name
 
         logSpeed[event] = (tonumber(logSpeed[event]) or 0) + 1
@@ -8281,27 +8282,32 @@ return function(shared, page)
     end
 
     local clipboard = shared.Clipboard
-    addButton("Copy code to clipboard", function()
+    addButton("Copy code to clipboard", function(btn)
         clipboard(codeBox.Text)
+        shared:FlashButton(btn, "Copied!")
     end)
-    addButton("Copy path to clipboard", function()
+    addButton("Copy path to clipboard", function(btn)
         if selection[1] then
             clipboard(shared.ToString.ToString(selection[1]))
+            shared:FlashButton(btn, "Copied!")
         end
     end)
-    addButton("Copy args to clipboard", function()
+    addButton("Copy args to clipboard", function(btn)
         if selection[1] then
             clipboard(shared.ToString.ToString(selection[2]))
+            shared:FlashButton(btn, "Copied!")
         end
     end)
-    addButton("Copy result to clipboard", function()
+    addButton("Copy result to clipboard", function(btn)
         if selection[3] and selection[3][1] then
             clipboard(shared.ToString.ToString(selection[3][1]))
+            shared:FlashButton(btn, "Copied!")
         end
     end)
-    addButton("Copy caller to clipboard", function()
+    addButton("Copy caller to clipboard", function(btn)
         if selection[4] then
             clipboard(shared.ToString.ToString(selection[4]))
+            shared:FlashButton(btn, "Copied!")
         end
     end)
     addButton("Run code", function()
@@ -8331,6 +8337,18 @@ return function(shared, page)
         end
 
         table.clear(logs)
+    end)
+
+    addButton("Pause logging", function(btn)
+        paused = not paused
+        btn.Contents.Label.Text = paused and "Resume logging" or "Pause logging"
+    end)
+
+    addButton("Reset blocks / ignores", function(btn)
+        table.clear(block)
+        table.clear(ignore)
+        table.clear(hookArgs)
+        shared:FlashButton(btn, "Reset!")
     end)
 
     addButton("Ignore remote [Object]", function()
@@ -8873,7 +8891,7 @@ return function(shared, page)
         exportOverlay.Visible = false
     end)
 
-    cons[#cons + 1] = confirmBtn.MouseButton1Click:Connect(function()
+    local function runExport()
         if not scanFinished or isExporting then return end
         if not canWriteFiles then
             statusLabel.TextColor3 = Color3.fromRGB(255, 110, 110)
@@ -8971,8 +8989,15 @@ return function(shared, page)
             confirmBtn.AutoButtonColor = true
             cancelBtn.Active = true
             cancelBtn.AutoButtonColor = true
-            setExportButtonState(scanFinished, "Export")
+            setExportButtonState(scanFinished, ("Export (%d)"):format(countEntries(decompiled)))
         end)
+    end
+
+    cons[#cons + 1] = confirmBtn.MouseButton1Click:Connect(runExport)
+    cons[#cons + 1] = pathInput.FocusLost:Connect(function(enterPressed)
+        if enterPressed and exportOverlay.Visible then
+            runExport()
+        end
     end)
 
     local function keywordScan(scr, keywords)
@@ -9046,7 +9071,7 @@ return function(shared, page)
                 end
 
                 scanFinished = true
-                setExportButtonState(true, "Export")
+                setExportButtonState(true, ("Export (%d)"):format(countEntries(decompiled)))
 
                 page.Loading:TweenPosition(UDim2.fromScale(0, 1), nil, nil, 1, true)
                 page.Contents:TweenSize(UDim2.fromScale(1, 1), nil, nil, 1, true)
@@ -9103,10 +9128,12 @@ return function(shared, page)
 
     cons[#cons + 1] = page.Contents.View.Editor.CopyPath.MouseButton1Click:Connect(function()
         clipboard(path)
+        shared:FlashButton(page.Contents.View.Editor.CopyPath, "Copied!")
     end)
 
     cons[#cons + 1] = page.Contents.View.Editor.CopyCode.MouseButton1Click:Connect(function()
         clipboard(codeBox.Text)
+        shared:FlashButton(page.Contents.View.Editor.CopyCode, "Copied!")
     end)
 
     cons[#cons + 1] = page.Contents.SearchBar.Field.TextBox.FocusLost:Connect(function()
@@ -9785,6 +9812,27 @@ local shared = {
         end)
 
         return button
+    end,
+    FlashButton = function(self, target, tempText, duration)
+        if not target then return end
+        local label = target:FindFirstChild("Contents") and target.Contents:FindFirstChild("Label") or target
+        if not label or not label:IsA("TextLabel") and not label:IsA("TextButton") then return end
+
+        local orig = label:GetAttribute("_KetamineOrigText")
+        if not orig then
+            orig = label.Text
+            label:SetAttribute("_KetamineOrigText", orig)
+        end
+
+        local token = (label:GetAttribute("_KetamineFlashToken") or 0) + 1
+        label:SetAttribute("_KetamineFlashToken", token)
+        label.Text = tempText or "Done!"
+
+        task.delay(duration or 0.9, function()
+            if label and label.Parent and label:GetAttribute("_KetamineFlashToken") == token then
+                label.Text = orig
+            end
+        end)
     end
 }
 
@@ -12035,11 +12083,13 @@ return function(shared, page)
     local logSpeed = shared:AddObject({ })
     local logs = shared:AddObject({ })
     local limit = 4
+    local paused = false
 
     local codeBox = shared.CodeBox(page.Contents.TextBox, shared.UseEnv)
     codeBox.Text = "Welcome to Ketamine - HTTP Spy!\n-- Waiting for HTTP requests --"
 
     local function addLog(realUrl, method, func, headers, body, result)
+        if paused then return end
         realUrl = realUrl:gsub("\\", "/")
 
         local success, protocol, url = pcall(surl, realUrl)
@@ -12202,13 +12252,15 @@ return function(shared, page)
     end
 
     local clipboard = shared.Clipboard
-    addButton("Copy text to clipboard", function()
+    addButton("Copy text to clipboard", function(btn)
         clipboard(codeBox.Text)
+        shared:FlashButton(btn, "Copied!")
     end)
 
-    addButton("Copy url to clipboard", function()
+    addButton("Copy url to clipboard", function(btn)
         if selection[1] then
             clipboard(selection[1])
+            shared:FlashButton(btn, "Copied!")
         end
     end)
 
@@ -12218,6 +12270,27 @@ return function(shared, page)
         end
 
         table.clear(logs)
+    end)
+
+    addButton("Pause logging", function(btn)
+        paused = not paused
+        btn.Contents.Label.Text = paused and "Resume logging" or "Pause logging"
+    end)
+
+    addButton("Replay request", function(btn)
+        if not selection[1] or not genv.request then return end
+        shared:FlashButton(btn, "Sent!")
+        task.spawn(function()
+            local ok, res = pcall(genv.request, {
+                Url = selection[1],
+                Method = selection[5] or "GET",
+                Headers = selection[6],
+                Body = selection[7]
+            })
+            if ok and res ~= nil then
+                selection[8] = { res }
+            end
+        end)
     end)
 
     addButton("Get request headers", function()
@@ -12315,12 +12388,13 @@ return function(shared, page)
     local hookArgs = shared:AddObject({ })
     local logSpeed = shared:AddObject({ })
     local limit = 4
+    local paused = false
 
     local function appendLog() -- never call that function inside the hooked function, because it will lack capabilities and cause an error
         if #logStack == 0 then return end
 
         local success, name, event, from, args, caller, got = pcall(pop)
-        if not success or ignore[event.Name] or ignore[event] or settings.Ignore_spammy_logs and ((tonumber(logSpeed[event]) or 0) > limit or (tonumber(logSpeed[event.Name]) or 0) > limit) then return end
+        if paused or not success or ignore[event.Name] or ignore[event] or settings.Ignore_spammy_logs and ((tonumber(logSpeed[event]) or 0) > limit or (tonumber(logSpeed[event.Name]) or 0) > limit) then return end
         local n = event.Name
 
         logSpeed[event] = (tonumber(logSpeed[event]) or 0) + 1
@@ -12645,27 +12719,32 @@ return function(shared, page)
     end
 
     local clipboard = shared.Clipboard
-    addButton("Copy code to clipboard", function()
+    addButton("Copy code to clipboard", function(btn)
         clipboard(codeBox.Text)
+        shared:FlashButton(btn, "Copied!")
     end)
-    addButton("Copy path to clipboard", function()
+    addButton("Copy path to clipboard", function(btn)
         if selection[1] then
             clipboard(shared.ToString.ToString(selection[1]))
+            shared:FlashButton(btn, "Copied!")
         end
     end)
-    addButton("Copy args to clipboard", function()
+    addButton("Copy args to clipboard", function(btn)
         if selection[1] then
             clipboard(shared.ToString.ToString(selection[3]))
+            shared:FlashButton(btn, "Copied!")
         end
     end)
-    addButton("Copy result to clipboard", function()
+    addButton("Copy result to clipboard", function(btn)
         if selection[4] and selection[4][1] then
             clipboard(shared.ToString.ToString(selection[4][1]))
+            shared:FlashButton(btn, "Copied!")
         end
     end)
-    addButton("Copy caller to clipboard", function()
+    addButton("Copy caller to clipboard", function(btn)
         if selection[5] then
             clipboard(shared.ToString.ToString(selection[5]))
+            shared:FlashButton(btn, "Copied!")
         end
     end)
     addButton("Run code", function()
@@ -12717,6 +12796,18 @@ return function(shared, page)
 
         table.clear(logs.From)
         table.clear(logs.To)
+    end)
+
+    addButton("Pause logging", function(btn)
+        paused = not paused
+        btn.Contents.Label.Text = paused and "Resume logging" or "Pause logging"
+    end)
+
+    addButton("Reset blocks / ignores", function(btn)
+        table.clear(block)
+        table.clear(ignore)
+        table.clear(hookArgs)
+        shared:FlashButton(btn, "Reset!")
     end)
 
     addButton("Ignore remote [Object]", function()
@@ -13187,6 +13278,956 @@ local tweens = { }
 local tweenService = game:GetService("TweenService")
 local switchPage
 
+-- Register dedicated AssetExporter page and sidebar button
+do
+    local list = script.Parent.Main.Contents.Buttons.Holder.List
+    local pages = script.Parent.Main.Contents.Pages
+    local templateBtn = list:FindFirstChild("ScriptScanner")
+
+    if templateBtn and not list:FindFirstChild("AssetExporter") then
+        local navBtn = templateBtn:Clone()
+        navBtn.Name = "AssetExporter"
+        navBtn.Parent = list
+        if navBtn:FindFirstChild("Cut") and navBtn.Cut:FindFirstChild("Label") then
+            navBtn.Cut.Label.Text = "Asset export"
+        end
+    end
+
+    if not pages:FindFirstChild("AssetExporter") then
+        local exportPage = Instance.new("Frame")
+        exportPage.Name = "AssetExporter"
+        exportPage.Parent = pages
+        exportPage.Size = UDim2.fromScale(1, 1)
+        exportPage.Position = UDim2.fromScale(0, 0)
+        exportPage.BackgroundTransparency = 1
+        exportPage.BorderSizePixel = 0
+        exportPage.ClipsDescendants = true
+        exportPage.Visible = false
+
+        task.spawn(function()
+            local http = game:GetService("HttpService")
+            local collectionService = game:GetService("CollectionService")
+            local canWriteFiles = getfenv().writefile and getfenv().makefolder
+
+            local scannedInstances = { }
+            local byClass = { }
+            local isScanning = false
+            local isExporting = false
+            local viewMode = "types" -- "types" | "folders" | "items"
+            local currentFolder = game
+            local activeClassFilter = nil
+
+            local serviceRoots = {
+                "Workspace",
+                "ReplicatedStorage",
+                "ReplicatedFirst",
+                "StarterGui",
+                "StarterPack",
+                "StarterPlayer",
+                "Lighting",
+                "SoundService",
+                "Players"
+            }
+
+            local function sanitizeSegment(seg)
+                local cleaned = tostring(seg or "")
+                    :gsub("[<>:\"/\\|%?%*%c]", "_")
+                    :gsub("^%s+", "")
+                    :gsub("%s+$", "")
+                    :gsub("%.+$", "")
+                if cleaned == "" or cleaned == "." or cleaned == ".." then
+                    return "_"
+                end
+                return cleaned
+            end
+
+            local function normalizeFolderPath(rawPath)
+                local normalized = tostring(rawPath or "")
+                    :gsub("\\", "/")
+                    :gsub("^%s+", "")
+                    :gsub("%s+$", "")
+                    :gsub("^/+", "")
+                    :gsub("/+$", "")
+
+                local parts = { }
+                for _, part in normalized:split("/") do
+                    if part ~= "" and part ~= "." then
+                        if part == ".." then
+                            return nil, "Path cannot contain '..'"
+                        end
+                        parts[#parts + 1] = sanitizeSegment(part)
+                    end
+                end
+                if #parts == 0 then
+                    return nil, "Please enter a valid folder path."
+                end
+                return table.concat(parts, "/"), nil, parts
+            end
+
+            local function ensureFolderPath(parts)
+                local current = ""
+                for _, part in parts do
+                    current = current == "" and part or (current .. "/" .. part)
+                    local exists = false
+                    if getfenv().isfolder then
+                        local ok, res = pcall(getfenv().isfolder, current)
+                        exists = ok and res
+                    end
+                    if not exists then
+                        local ok, err = pcall(getfenv().makefolder, current)
+                        if not ok then
+                            return false, ("Failed to create folder '%s': %s"):format(current, tostring(err))
+                        end
+                    end
+                end
+                return true
+            end
+
+            local function serializeValue(val)
+                local t = typeof(val)
+                if t == "string" or t == "number" or t == "boolean" then
+                    return val
+                elseif t == "Vector3" then
+                    return { X = val.X, Y = val.Y, Z = val.Z }
+                elseif t == "Vector2" then
+                    return { X = val.X, Y = val.Y }
+                elseif t == "Color3" then
+                    return { R = math.round(val.R * 255), G = math.round(val.G * 255), B = math.round(val.B * 255) }
+                elseif t == "CFrame" then
+                    local c = { val:GetComponents() }
+                    return c
+                elseif t == "EnumItem" then
+                    return tostring(val)
+                elseif t == "Instance" then
+                    return val:GetFullName()
+                else
+                    return tostring(val)
+                end
+            end
+
+            local propProbe = {
+                "Position", "Size", "CFrame", "Color", "Material", "Transparency", "Reflectance",
+                "Anchored", "CanCollide", "Massless", "Shape", "MeshId", "TextureID", "TextureId",
+                "SoundId", "Volume", "PlaybackSpeed", "Looped", "AnimationId", "Image", "Text",
+                "Value", "Enabled", "Brightness", "Range", "Rate", "Lifetime"
+            }
+
+            local function serializeInstance(inst, depth)
+                depth = depth or 0
+                local data = {
+                    Name = inst.Name,
+                    ClassName = inst.ClassName,
+                    Path = inst:GetFullName(),
+                    Properties = { },
+                    Attributes = { },
+                    Tags = { }
+                }
+
+                for _, prop in propProbe do
+                    local ok, val = pcall(function() return inst[prop] end)
+                    if ok and val ~= nil then
+                        data.Properties[prop] = serializeValue(val)
+                    end
+                end
+
+                local okAttr, attrs = pcall(function() return inst:GetAttributes() end)
+                if okAttr and typeof(attrs) == "table" then
+                    for k, v in attrs do
+                        data.Attributes[k] = serializeValue(v)
+                    end
+                end
+
+                local okTags, tags = pcall(function() return collectionService:GetTags(inst) end)
+                if okTags and typeof(tags) == "table" then
+                    data.Tags = tags
+                end
+
+                if depth < 4 then
+                    local children = inst:GetChildren()
+                    if #children > 0 then
+                        data.Children = { }
+                        for i = 1, math.min(#children, 100) do
+                            data.Children[#data.Children + 1] = serializeInstance(children[i], depth + 1)
+                        end
+                    end
+                end
+
+                return data
+            end
+
+            -- Top bar: Scan button + Search box
+            local topBar = Instance.new("Frame")
+            topBar.Name = "TopBar"
+            topBar.Parent = exportPage
+            topBar.Position = UDim2.new(0.016, 0, 0.02, 0)
+            topBar.Size = UDim2.new(0.968, 0, 0.09, 0)
+            topBar.BackgroundTransparency = 1
+
+            local scanBtn = Instance.new("TextButton")
+            scanBtn.Name = "ScanButton"
+            scanBtn.Parent = topBar
+            scanBtn.Position = UDim2.new(0, 0, 0, 0)
+            scanBtn.Size = UDim2.new(0.22, 0, 1, 0)
+            scanBtn.BackgroundColor3 = Color3.fromRGB(43, 177, 255)
+            scanBtn.BackgroundTransparency = 0.65
+            scanBtn.BorderSizePixel = 0
+            scanBtn.Text = "Scan Game"
+            scanBtn.TextColor3 = Color3.new(1, 1, 1)
+            scanBtn.TextScaled = true
+            scanBtn.FontFace = Font.new("rbxasset://fonts/families/Ubuntu.json", Enum.FontWeight.Bold, Enum.FontStyle.Normal, false)
+
+            local scanCorner = Instance.new("UICorner")
+            scanCorner.CornerRadius = UDim.new(0.2, 0)
+            scanCorner.Parent = scanBtn
+
+            local scanPad = Instance.new("UIPadding")
+            scanPad.PaddingTop = UDim.new(0.18, 0)
+            scanPad.PaddingBottom = UDim.new(0.18, 0)
+            scanPad.PaddingLeft = UDim.new(0.06, 0)
+            scanPad.PaddingRight = UDim.new(0.06, 0)
+            scanPad.Parent = scanBtn
+
+            local searchFrame = Instance.new("Frame")
+            searchFrame.Name = "SearchFrame"
+            searchFrame.Parent = topBar
+            searchFrame.Position = UDim2.new(0.235, 0, 0, 0)
+            searchFrame.Size = UDim2.new(0.765, 0, 1, 0)
+            searchFrame.BackgroundColor3 = Color3.new(0, 0, 0)
+            searchFrame.BackgroundTransparency = 0.5
+            searchFrame.BorderSizePixel = 0
+
+            local searchCorner = Instance.new("UICorner")
+            searchCorner.CornerRadius = UDim.new(0.2, 0)
+            searchCorner.Parent = searchFrame
+
+            local searchStroke = Instance.new("UIStroke")
+            searchStroke.ApplyStrokeMode = Enum.ApplyStrokeMode.Border
+            searchStroke.Color = Color3.new(0.294118, 0.294118, 0.294118)
+            searchStroke.Thickness = 1
+            searchStroke.Transparency = 0.5
+            searchStroke.Parent = searchFrame
+
+            local searchBox = Instance.new("TextBox")
+            searchBox.Name = "SearchBox"
+            searchBox.Parent = searchFrame
+            searchBox.Position = UDim2.new(0.03, 0, 0.1, 0)
+            searchBox.Size = UDim2.new(0.94, 0, 0.8, 0)
+            searchBox.BackgroundTransparency = 1
+            searchBox.Text = ""
+            searchBox.PlaceholderText = "Filter by name, path, or Roblox type (Model, Part, Sound...)"
+            searchBox.PlaceholderColor3 = Color3.new(0.65, 0.65, 0.65)
+            searchBox.TextColor3 = Color3.new(1, 1, 1)
+            searchBox.TextScaled = true
+            searchBox.TextXAlignment = Enum.TextXAlignment.Left
+            searchBox.ClearTextOnFocus = false
+            searchBox.FontFace = Font.new("rbxasset://fonts/families/Ubuntu.json", Enum.FontWeight.Regular, Enum.FontStyle.Normal, false)
+
+            -- Summary + Mode Tabs row
+            local subBar = Instance.new("Frame")
+            subBar.Name = "SubBar"
+            subBar.Parent = exportPage
+            subBar.Position = UDim2.new(0.016, 0, 0.125, 0)
+            subBar.Size = UDim2.new(0.968, 0, 0.075, 0)
+            subBar.BackgroundTransparency = 1
+
+            local function makeTab(name, text, xPos, width)
+                local btn = Instance.new("TextButton")
+                btn.Name = name
+                btn.Parent = subBar
+                btn.Position = UDim2.new(xPos, 0, 0, 0)
+                btn.Size = UDim2.new(width, 0, 1, 0)
+                btn.BackgroundColor3 = Color3.new(1, 1, 1)
+                btn.BackgroundTransparency = 0.9
+                btn.BorderSizePixel = 0
+                btn.Text = text
+                btn.TextColor3 = Color3.new(1, 1, 1)
+                btn.TextScaled = true
+                btn.FontFace = Font.new("rbxasset://fonts/families/Ubuntu.json", Enum.FontWeight.Medium, Enum.FontStyle.Normal, false)
+
+                local c = Instance.new("UICorner")
+                c.CornerRadius = UDim.new(0.2, 0)
+                c.Parent = btn
+
+                local p = Instance.new("UIPadding")
+                p.PaddingTop = UDim.new(0.18, 0)
+                p.PaddingBottom = UDim.new(0.18, 0)
+                p.PaddingLeft = UDim.new(0.05, 0)
+                p.PaddingRight = UDim.new(0.05, 0)
+                p.Parent = btn
+                return btn
+            end
+
+            local tabTypes = makeTab("TabTypes", "By Type", 0, 0.18)
+            local tabFolders = makeTab("TabFolders", "Explorer", 0.19, 0.18)
+            local tabItems = makeTab("TabItems", "All Items", 0.38, 0.18)
+
+            local summaryLabel = Instance.new("TextLabel")
+            summaryLabel.Name = "Summary"
+            summaryLabel.Parent = subBar
+            summaryLabel.Position = UDim2.new(0.58, 0, 0, 0)
+            summaryLabel.Size = UDim2.new(0.42, 0, 1, 0)
+            summaryLabel.BackgroundTransparency = 1
+            summaryLabel.Text = "Click 'Scan Game' to index assets"
+            summaryLabel.TextColor3 = Color3.fromRGB(190, 190, 190)
+            summaryLabel.TextScaled = true
+            summaryLabel.TextXAlignment = Enum.TextXAlignment.Right
+            summaryLabel.FontFace = Font.new("rbxasset://fonts/families/Ubuntu.json", Enum.FontWeight.Regular, Enum.FontStyle.Normal, false)
+
+            -- Context / Breadcrumb bar (for Explorer or Type drill-down)
+            local navBar = Instance.new("Frame")
+            navBar.Name = "NavBar"
+            navBar.Parent = exportPage
+            navBar.Position = UDim2.new(0.016, 0, 0.21, 0)
+            navBar.Size = UDim2.new(0.968, 0, 0.065, 0)
+            navBar.BackgroundColor3 = Color3.new(1, 1, 1)
+            navBar.BackgroundTransparency = 0.94
+            navBar.BorderSizePixel = 0
+
+            local navCorner = Instance.new("UICorner")
+            navCorner.CornerRadius = UDim.new(0.2, 0)
+            navCorner.Parent = navBar
+
+            local upBtn = Instance.new("TextButton")
+            upBtn.Name = "Up"
+            upBtn.Parent = navBar
+            upBtn.Position = UDim2.new(0.01, 0, 0.12, 0)
+            upBtn.Size = UDim2.new(0.12, 0, 0.76, 0)
+            upBtn.BackgroundColor3 = Color3.new(1, 1, 1)
+            upBtn.BackgroundTransparency = 0.88
+            upBtn.BorderSizePixel = 0
+            upBtn.Text = "< Back"
+            upBtn.TextColor3 = Color3.new(1, 1, 1)
+            upBtn.TextScaled = true
+            upBtn.Visible = false
+            upBtn.FontFace = Font.new("rbxasset://fonts/families/Ubuntu.json", Enum.FontWeight.Medium, Enum.FontStyle.Normal, false)
+
+            local upCorner = Instance.new("UICorner")
+            upCorner.CornerRadius = UDim.new(0.2, 0)
+            upCorner.Parent = upBtn
+
+            local breadcrumbLabel = Instance.new("TextLabel")
+            breadcrumbLabel.Name = "Breadcrumb"
+            breadcrumbLabel.Parent = navBar
+            breadcrumbLabel.Position = UDim2.new(0.145, 0, 0.1, 0)
+            breadcrumbLabel.Size = UDim2.new(0.62, 0, 0.8, 0)
+            breadcrumbLabel.BackgroundTransparency = 1
+            breadcrumbLabel.Text = "Overview: All Roblox Types"
+            breadcrumbLabel.TextColor3 = Color3.fromRGB(220, 220, 220)
+            breadcrumbLabel.TextScaled = true
+            breadcrumbLabel.TextXAlignment = Enum.TextXAlignment.Left
+            breadcrumbLabel.FontFace = Font.new("rbxasset://fonts/families/Ubuntu.json", Enum.FontWeight.Regular, Enum.FontStyle.Normal, false)
+
+            local exportContextBtn = Instance.new("TextButton")
+            exportContextBtn.Name = "ExportContext"
+            exportContextBtn.Parent = navBar
+            exportContextBtn.Position = UDim2.new(0.78, 0, 0.12, 0)
+            exportContextBtn.Size = UDim2.new(0.21, 0, 0.76, 0)
+            exportContextBtn.BackgroundColor3 = Color3.fromRGB(43, 177, 255)
+            exportContextBtn.BackgroundTransparency = 0.65
+            exportContextBtn.BorderSizePixel = 0
+            exportContextBtn.Text = "Export Current"
+            exportContextBtn.TextColor3 = Color3.new(1, 1, 1)
+            exportContextBtn.TextScaled = true
+            exportContextBtn.Visible = false
+            exportContextBtn.FontFace = Font.new("rbxasset://fonts/families/Ubuntu.json", Enum.FontWeight.Bold, Enum.FontStyle.Normal, false)
+
+            local expCtxCorner = Instance.new("UICorner")
+            expCtxCorner.CornerRadius = UDim.new(0.2, 0)
+            expCtxCorner.Parent = exportContextBtn
+
+            -- Scrolling results list
+            local scroll = Instance.new("ScrollingFrame")
+            scroll.Name = "ResultsList"
+            scroll.Parent = exportPage
+            scroll.Position = UDim2.new(0.016, 0, 0.29, 0)
+            scroll.Size = UDim2.new(0.968, 0, 0.69, 0)
+            scroll.BackgroundTransparency = 1
+            scroll.BorderSizePixel = 0
+            scroll.CanvasSize = UDim2.new(0, 0, 0, 0)
+            scroll.AutomaticCanvasSize = Enum.AutomaticSize.Y
+            scroll.ScrollBarThickness = 4
+            scroll.ScrollBarImageColor3 = Color3.fromRGB(120, 120, 120)
+
+            local listLayout = Instance.new("UIListLayout")
+            listLayout.Parent = scroll
+            listLayout.SortOrder = Enum.SortOrder.LayoutOrder
+            listLayout.Padding = UDim.new(0, 5)
+
+            -- Export Modal
+            local modalOverlay = Instance.new("Frame")
+            modalOverlay.Name = "AssetExportOverlay"
+            modalOverlay.Parent = exportPage
+            modalOverlay.Size = UDim2.fromScale(1, 1)
+            modalOverlay.BackgroundColor3 = Color3.new(0, 0, 0)
+            modalOverlay.BackgroundTransparency = 0.45
+            modalOverlay.BorderSizePixel = 0
+            modalOverlay.Visible = false
+            modalOverlay.Active = true
+            modalOverlay.ZIndex = 20
+
+            local modal = Instance.new("Frame")
+            modal.Parent = modalOverlay
+            modal.AnchorPoint = Vector2.new(0.5, 0.5)
+            modal.Position = UDim2.fromScale(0.5, 0.5)
+            modal.Size = UDim2.new(0.76, 0, 0.5, 0)
+            modal.BackgroundColor3 = Color3.fromRGB(16, 16, 18)
+            modal.BackgroundTransparency = 0.05
+            modal.BorderSizePixel = 0
+            modal.ZIndex = 21
+
+            local mCorner = Instance.new("UICorner")
+            mCorner.CornerRadius = UDim.new(0.06, 0)
+            mCorner.Parent = modal
+
+            local mStroke = Instance.new("UIStroke")
+            mStroke.ApplyStrokeMode = Enum.ApplyStrokeMode.Border
+            mStroke.Color = Color3.new(0.35, 0.35, 0.35)
+            mStroke.Thickness = 1
+            mStroke.Transparency = 0.4
+            mStroke.Parent = modal
+
+            local mTitle = Instance.new("TextLabel")
+            mTitle.Parent = modal
+            mTitle.Position = UDim2.new(0.05, 0, 0.06, 0)
+            mTitle.Size = UDim2.new(0.9, 0, 0.15, 0)
+            mTitle.BackgroundTransparency = 1
+            mTitle.Text = "Export Assets"
+            mTitle.TextColor3 = Color3.new(1, 1, 1)
+            mTitle.TextScaled = true
+            mTitle.TextXAlignment = Enum.TextXAlignment.Left
+            mTitle.FontFace = Font.new("rbxasset://fonts/families/Ubuntu.json", Enum.FontWeight.Bold, Enum.FontStyle.Normal, false)
+            mTitle.ZIndex = 22
+
+            local mDesc = Instance.new("TextLabel")
+            mDesc.Parent = modal
+            mDesc.Position = UDim2.new(0.05, 0, 0.22, 0)
+            mDesc.Size = UDim2.new(0.9, 0, 0.12, 0)
+            mDesc.BackgroundTransparency = 1
+            mDesc.Text = "Outfile folder path (relative to executor workspace):"
+            mDesc.TextColor3 = Color3.fromRGB(190, 190, 190)
+            mDesc.TextScaled = true
+            mDesc.TextXAlignment = Enum.TextXAlignment.Left
+            mDesc.FontFace = Font.new("rbxasset://fonts/families/Ubuntu.json", Enum.FontWeight.Regular, Enum.FontStyle.Normal, false)
+            mDesc.ZIndex = 22
+
+            local mPathFrame = Instance.new("Frame")
+            mPathFrame.Parent = modal
+            mPathFrame.Position = UDim2.new(0.05, 0, 0.36, 0)
+            mPathFrame.Size = UDim2.new(0.9, 0, 0.17, 0)
+            mPathFrame.BackgroundColor3 = Color3.new(0, 0, 0)
+            mPathFrame.BackgroundTransparency = 0.35
+            mPathFrame.BorderSizePixel = 0
+            mPathFrame.ZIndex = 22
+
+            local mpCorner = Instance.new("UICorner")
+            mpCorner.CornerRadius = UDim.new(0.2, 0)
+            mpCorner.Parent = mPathFrame
+
+            local mpStroke = Instance.new("UIStroke")
+            mpStroke.ApplyStrokeMode = Enum.ApplyStrokeMode.Border
+            mpStroke.Color = Color3.new(0.35, 0.35, 0.35)
+            mpStroke.Thickness = 1
+            mpStroke.Transparency = 0.4
+            mpStroke.Parent = mPathFrame
+
+            local mPathInput = Instance.new("TextBox")
+            mPathInput.Parent = mPathFrame
+            mPathInput.Position = UDim2.new(0.03, 0, 0.1, 0)
+            mPathInput.Size = UDim2.new(0.94, 0, 0.8, 0)
+            mPathInput.BackgroundTransparency = 1
+            mPathInput.Text = "Ketamine/AssetExports/" .. tostring(game.PlaceId)
+            mPathInput.PlaceholderText = "e.g. Ketamine/AssetExports/Models"
+            mPathInput.PlaceholderColor3 = Color3.new(0.6, 0.6, 0.6)
+            mPathInput.TextColor3 = Color3.new(1, 1, 1)
+            mPathInput.TextScaled = true
+            mPathInput.TextXAlignment = Enum.TextXAlignment.Left
+            mPathInput.ClearTextOnFocus = false
+            mPathInput.FontFace = Font.new("rbxasset://fonts/families/Ubuntu.json", Enum.FontWeight.Regular, Enum.FontStyle.Normal, false)
+            mPathInput.ZIndex = 23
+
+            local mStatus = Instance.new("TextLabel")
+            mStatus.Parent = modal
+            mStatus.Position = UDim2.new(0.05, 0, 0.58, 0)
+            mStatus.Size = UDim2.new(0.9, 0, 0.14, 0)
+            mStatus.BackgroundTransparency = 1
+            mStatus.Text = ""
+            mStatus.TextColor3 = Color3.fromRGB(190, 190, 190)
+            mStatus.TextScaled = true
+            mStatus.TextXAlignment = Enum.TextXAlignment.Left
+            mStatus.FontFace = Font.new("rbxasset://fonts/families/Ubuntu.json", Enum.FontWeight.Regular, Enum.FontStyle.Normal, false)
+            mStatus.ZIndex = 22
+
+            local mCancel = Instance.new("TextButton")
+            mCancel.Parent = modal
+            mCancel.Position = UDim2.new(0.05, 0, 0.78, 0)
+            mCancel.Size = UDim2.new(0.435, 0, 0.15, 0)
+            mCancel.BackgroundColor3 = Color3.new(1, 1, 1)
+            mCancel.BackgroundTransparency = 0.88
+            mCancel.BorderSizePixel = 0
+            mCancel.Text = "Cancel"
+            mCancel.TextColor3 = Color3.new(1, 1, 1)
+            mCancel.TextScaled = true
+            mCancel.FontFace = Font.new("rbxasset://fonts/families/Ubuntu.json", Enum.FontWeight.Medium, Enum.FontStyle.Normal, false)
+            mCancel.ZIndex = 22
+
+            local mcCorner = Instance.new("UICorner")
+            mcCorner.CornerRadius = UDim.new(0.2, 0)
+            mcCorner.Parent = mCancel
+
+            local mConfirm = Instance.new("TextButton")
+            mConfirm.Parent = modal
+            mConfirm.Position = UDim2.new(0.515, 0, 0.78, 0)
+            mConfirm.Size = UDim2.new(0.435, 0, 0.15, 0)
+            mConfirm.BackgroundColor3 = Color3.fromRGB(43, 177, 255)
+            mConfirm.BackgroundTransparency = 0.65
+            mConfirm.BorderSizePixel = 0
+            mConfirm.Text = "Export"
+            mConfirm.TextColor3 = Color3.new(1, 1, 1)
+            mConfirm.TextScaled = true
+            mConfirm.FontFace = Font.new("rbxasset://fonts/families/Ubuntu.json", Enum.FontWeight.Bold, Enum.FontStyle.Normal, false)
+            mConfirm.ZIndex = 22
+
+            local mcfCorner = Instance.new("UICorner")
+            mcfCorner.CornerRadius = UDim.new(0.2, 0)
+            mcfCorner.Parent = mConfirm
+
+            local pendingExportTargets = { }
+            local pendingExportLabel = ""
+
+            local function openExportModal(label, targets, suggestedSubfolder)
+                if isScanning or isExporting then return end
+                pendingExportTargets = targets
+                pendingExportLabel = label
+                mTitle.Text = ("Export %s (%d)"):format(label, #targets)
+                mPathInput.Text = "Ketamine/AssetExports/" .. tostring(game.PlaceId) .. "/" .. sanitizeSegment(suggestedSubfolder or label)
+                mStatus.TextColor3 = Color3.fromRGB(190, 190, 190)
+                mStatus.Text = canWriteFiles and "Exports JSON metadata + properties + _manifest.json" or "Your executor does not support writefile / makefolder."
+                modalOverlay.Visible = true
+            end
+
+            local function executeExport()
+                if isScanning or isExporting then return end
+                if not canWriteFiles then
+                    mStatus.TextColor3 = Color3.fromRGB(255, 110, 110)
+                    mStatus.Text = "Executor does not support writefile / makefolder."
+                    return
+                end
+                local folderPath, pathErr, parts = normalizeFolderPath(mPathInput.Text)
+                if not folderPath then
+                    mStatus.TextColor3 = Color3.fromRGB(255, 110, 110)
+                    mStatus.Text = pathErr
+                    return
+                end
+                if #pendingExportTargets == 0 then
+                    mStatus.TextColor3 = Color3.fromRGB(255, 195, 95)
+                    mStatus.Text = "Nothing to export."
+                    return
+                end
+
+                isExporting = true
+                mConfirm.Active = false
+                mCancel.Active = false
+                mStatus.TextColor3 = Color3.fromRGB(190, 190, 190)
+                mStatus.Text = ("Creating '%s'..."):format(folderPath)
+
+                task.spawn(function()
+                    local okFolder, folderErr = ensureFolderPath(parts)
+                    if not okFolder then
+                        mStatus.TextColor3 = Color3.fromRGB(255, 110, 110)
+                        mStatus.Text = folderErr
+                        isExporting = false
+                        mConfirm.Active = true
+                        mCancel.Active = true
+                        return
+                    end
+
+                    local usedNames = { }
+                    local manifest = {
+                        PlaceId = game.PlaceId,
+                        Label = pendingExportLabel,
+                        ExportedAt = os.date("!%Y-%m-%dT%H:%M:%SZ"),
+                        Total = #pendingExportTargets,
+                        Items = { }
+                    }
+
+                    local exported, failed = 0, 0
+                    for idx, inst in pendingExportTargets do
+                        if inst and inst.Parent then
+                            local base = sanitizeSegment(inst.ClassName .. "__" .. inst.Name)
+                            if #base > 100 then base = base:sub(1, 100) end
+                            local fname = base .. ".json"
+                            local n = 2
+                            while usedNames[fname:lower()] do
+                                fname = base .. "_" .. tostring(n) .. ".json"
+                                n += 1
+                            end
+                            usedNames[fname:lower()] = true
+
+                            local okSer, payload = pcall(function()
+                                return http:JSONEncode(serializeInstance(inst, 0))
+                            end)
+                            if okSer then
+                                local okWrite = pcall(getfenv().writefile, folderPath .. "/" .. fname, payload)
+                                if okWrite then
+                                    exported += 1
+                                    manifest.Items[#manifest.Items + 1] = {
+                                        Name = inst.Name,
+                                        ClassName = inst.ClassName,
+                                        Path = inst:GetFullName(),
+                                        File = fname
+                                    }
+                                else
+                                    failed += 1
+                                end
+                            else
+                                failed += 1
+                            end
+                        end
+
+                        if idx % 20 == 0 or idx == #pendingExportTargets then
+                            mStatus.Text = ("Exported %d / %d..."):format(idx, #pendingExportTargets)
+                            task.wait()
+                        end
+                    end
+
+                    pcall(getfenv().writefile, folderPath .. "/_manifest.json", http:JSONEncode(manifest))
+                    mStatus.TextColor3 = failed > 0 and Color3.fromRGB(255, 195, 95) or Color3.fromRGB(120, 235, 150)
+                    mStatus.Text = ("Done: %d exported, %d failed -> %s"):format(exported, failed, folderPath)
+                    isExporting = false
+                    mConfirm.Active = true
+                    mCancel.Active = true
+                end)
+            end
+
+            cons[#cons + 1] = mCancel.MouseButton1Click:Connect(function()
+                if isExporting then return end
+                modalOverlay.Visible = false
+            end)
+            cons[#cons + 1] = mConfirm.MouseButton1Click:Connect(executeExport)
+            cons[#cons + 1] = mPathInput.FocusLost:Connect(function(enterPressed)
+                if enterPressed and modalOverlay.Visible then
+                    executeExport()
+                end
+            end)
+
+            local function clearRows()
+                for _, child in scroll:GetChildren() do
+                    if child:IsA("Frame") then
+                        child:Destroy()
+                    end
+                end
+            end
+
+            local function addRow(titleText, subtitleText, primaryBtnText, primaryCb, secondaryBtnText, secondaryCb, layoutOrder)
+                local row = Instance.new("Frame")
+                row.Parent = scroll
+                row.Size = UDim2.new(1, -6, 0, 42)
+                row.BackgroundColor3 = Color3.new(1, 1, 1)
+                row.BackgroundTransparency = 0.94
+                row.BorderSizePixel = 0
+                row.LayoutOrder = layoutOrder or 0
+
+                local rc = Instance.new("UICorner")
+                rc.CornerRadius = UDim.new(0, 6)
+                rc.Parent = row
+
+                local rs = Instance.new("UIStroke")
+                rs.ApplyStrokeMode = Enum.ApplyStrokeMode.Border
+                rs.Color = Color3.new(0.294118, 0.294118, 0.294118)
+                rs.Thickness = 1
+                rs.Transparency = 0.55
+                rs.Parent = row
+
+                local title = Instance.new("TextLabel")
+                title.Parent = row
+                title.Position = UDim2.new(0.02, 0, 0.08, 0)
+                title.Size = UDim2.new(0.58, 0, 0.46, 0)
+                title.BackgroundTransparency = 1
+                title.Text = titleText
+                title.TextColor3 = Color3.new(1, 1, 1)
+                title.TextScaled = true
+                title.TextXAlignment = Enum.TextXAlignment.Left
+                title.FontFace = Font.new("rbxasset://fonts/families/Ubuntu.json", Enum.FontWeight.Bold, Enum.FontStyle.Normal, false)
+
+                local sub = Instance.new("TextLabel")
+                sub.Parent = row
+                sub.Position = UDim2.new(0.02, 0, 0.56, 0)
+                sub.Size = UDim2.new(0.58, 0, 0.36, 0)
+                sub.BackgroundTransparency = 1
+                sub.Text = subtitleText
+                sub.TextColor3 = Color3.fromRGB(185, 185, 185)
+                sub.TextScaled = true
+                sub.TextXAlignment = Enum.TextXAlignment.Left
+                sub.FontFace = Font.new("rbxasset://fonts/families/Ubuntu.json", Enum.FontWeight.Regular, Enum.FontStyle.Normal, false)
+
+                if secondaryBtnText and secondaryCb then
+                    local sBtn = Instance.new("TextButton")
+                    sBtn.Parent = row
+                    sBtn.Position = UDim2.new(0.62, 0, 0.18, 0)
+                    sBtn.Size = UDim2.new(0.17, 0, 0.64, 0)
+                    sBtn.BackgroundColor3 = Color3.new(1, 1, 1)
+                    sBtn.BackgroundTransparency = 0.88
+                    sBtn.BorderSizePixel = 0
+                    sBtn.Text = secondaryBtnText
+                    sBtn.TextColor3 = Color3.new(1, 1, 1)
+                    sBtn.TextScaled = true
+                    sBtn.FontFace = Font.new("rbxasset://fonts/families/Ubuntu.json", Enum.FontWeight.Medium, Enum.FontStyle.Normal, false)
+
+                    local sc = Instance.new("UICorner")
+                    sc.CornerRadius = UDim.new(0.2, 0)
+                    sc.Parent = sBtn
+
+                    sBtn.MouseButton1Click:Connect(secondaryCb)
+                end
+
+                if primaryBtnText and primaryCb then
+                    local pBtn = Instance.new("TextButton")
+                    pBtn.Parent = row
+                    pBtn.Position = UDim2.new(0.81, 0, 0.18, 0)
+                    pBtn.Size = UDim2.new(0.17, 0, 0.64, 0)
+                    pBtn.BackgroundColor3 = Color3.fromRGB(43, 177, 255)
+                    pBtn.BackgroundTransparency = 0.68
+                    pBtn.BorderSizePixel = 0
+                    pBtn.Text = primaryBtnText
+                    pBtn.TextColor3 = Color3.new(1, 1, 1)
+                    pBtn.TextScaled = true
+                    pBtn.FontFace = Font.new("rbxasset://fonts/families/Ubuntu.json", Enum.FontWeight.Bold, Enum.FontStyle.Normal, false)
+
+                    local pc = Instance.new("UICorner")
+                    pc.CornerRadius = UDim.new(0.2, 0)
+                    pc.Parent = pBtn
+
+                    pBtn.MouseButton1Click:Connect(primaryCb)
+                end
+            end
+
+            local renderList
+            local function styleTabs()
+                for _, pair in { { tabTypes, "types" }, { tabFolders, "folders" }, { tabItems, "items" } } do
+                    local active = viewMode == pair[2]
+                    pair[1].BackgroundColor3 = active and Color3.fromRGB(43, 177, 255) or Color3.new(1, 1, 1)
+                    pair[1].BackgroundTransparency = active and 0.7 or 0.9
+                end
+            end
+
+            renderList = function()
+                styleTabs()
+                clearRows()
+                local query = searchBox.Text:lower():gsub("^%s+", ""):gsub("%s+$", "")
+
+                if viewMode == "types" and not activeClassFilter then
+                    upBtn.Visible = false
+                    exportContextBtn.Visible = false
+                    breadcrumbLabel.Text = "Overview: All Scanned Roblox Types"
+
+                    local classes = { }
+                    for cls, items in byClass do
+                        if query == "" or cls:lower():find(query, 1, true) then
+                            classes[#classes + 1] = { cls = cls, items = items }
+                        end
+                    end
+                    table.sort(classes, function(a, b) return #a.items > #b.items end)
+
+                    for i, entry in classes do
+                        addRow(
+                            entry.cls,
+                            ("%d instance(s) in scanned environment"):format(#entry.items),
+                            "Export All",
+                            function()
+                                openExportModal(entry.cls, entry.items, entry.cls)
+                            end,
+                            "Browse",
+                            function()
+                                activeClassFilter = entry.cls
+                                renderList()
+                            end,
+                            i
+                        )
+                    end
+                elseif viewMode == "types" and activeClassFilter then
+                    upBtn.Visible = true
+                    exportContextBtn.Visible = true
+                    local items = byClass[activeClassFilter] or { }
+                    breadcrumbLabel.Text = ("Type: %s (%d)"):format(activeClassFilter, #items)
+                    exportContextBtn.Text = "Export Type"
+
+                    local shown = 0
+                    for i, inst in items do
+                        if inst and inst.Parent then
+                            local full = inst:GetFullName()
+                            if query == "" or inst.Name:lower():find(query, 1, true) or full:lower():find(query, 1, true) then
+                                shown += 1
+                                if shown > 250 then break end
+                                addRow(
+                                    inst.Name,
+                                    full,
+                                    "Export",
+                                    function()
+                                        openExportModal(inst.Name, { inst }, inst.ClassName .. "_" .. inst.Name)
+                                    end,
+                                    nil,
+                                    nil,
+                                    shown
+                                )
+                            end
+                        end
+                    end
+                elseif viewMode == "folders" then
+                    upBtn.Visible = currentFolder ~= game
+                    exportContextBtn.Visible = currentFolder ~= game
+                    breadcrumbLabel.Text = currentFolder == game and "Explorer: Game Services" or ("Explorer: " .. currentFolder:GetFullName())
+                    exportContextBtn.Text = "Export Folder"
+
+                    local children = { }
+                    if currentFolder == game then
+                        for _, svcName in serviceRoots do
+                            local ok, svc = pcall(game.GetService, game, svcName)
+                            if ok and svc then
+                                children[#children + 1] = svc
+                            end
+                        end
+                    else
+                        children = currentFolder:GetChildren()
+                    end
+
+                    local shown = 0
+                    for i, child in children do
+                        if query == "" or child.Name:lower():find(query, 1, true) or child.ClassName:lower():find(query, 1, true) then
+                            shown += 1
+                            if shown > 250 then break end
+                            local subCount = #child:GetChildren()
+                            local descCount = #child:GetDescendants()
+                            addRow(
+                                ("%s  [%s]"):format(child.Name, child.ClassName),
+                                ("%d direct children | %d total descendants"):format(subCount, descCount),
+                                "Export",
+                                function()
+                                    openExportModal(child.Name, { child }, child.Name)
+                                end,
+                                subCount > 0 and "Open" or nil,
+                                subCount > 0 and function()
+                                    currentFolder = child
+                                    renderList()
+                                end or nil,
+                                shown
+                            )
+                        end
+                    end
+                else
+                    upBtn.Visible = false
+                    exportContextBtn.Visible = false
+                    breadcrumbLabel.Text = ("All Scanned Items (%d total, showing up to 250)"):format(#scannedInstances)
+
+                    local shown = 0
+                    for i, inst in scannedInstances do
+                        if inst and inst.Parent then
+                            local full = inst:GetFullName()
+                            if query == "" or inst.Name:lower():find(query, 1, true) or inst.ClassName:lower():find(query, 1, true) or full:lower():find(query, 1, true) then
+                                shown += 1
+                                if shown > 250 then break end
+                                addRow(
+                                    ("%s  [%s]"):format(inst.Name, inst.ClassName),
+                                    full,
+                                    "Export",
+                                    function()
+                                        openExportModal(inst.Name, { inst }, inst.ClassName .. "_" .. inst.Name)
+                                    end,
+                                    nil,
+                                    nil,
+                                    shown
+                                )
+                            end
+                        end
+                    end
+                end
+            end
+
+            local function runScan()
+                if isScanning then return end
+                isScanning = true
+                scanBtn.Active = false
+                scanBtn.Text = "Scanning..."
+                summaryLabel.Text = "Indexing game services..."
+
+                task.spawn(function()
+                    table.clear(scannedInstances)
+                    table.clear(byClass)
+
+                    local count = 0
+                    for _, svcName in serviceRoots do
+                        local ok, svc = pcall(game.GetService, game, svcName)
+                        if ok and svc then
+                            for i, inst in svc:GetDescendants() do
+                                count += 1
+                                scannedInstances[count] = inst
+                                local cls = inst.ClassName
+                                if not byClass[cls] then
+                                    byClass[cls] = { }
+                                end
+                                byClass[cls][#byClass[cls] + 1] = inst
+
+                                if count % 400 == 0 then
+                                    summaryLabel.Text = ("Indexed %d instances..."):format(count)
+                                    task.wait()
+                                end
+                            end
+                        end
+                    end
+
+                    local models = byClass.Model and #byClass.Model or 0
+                    local parts = (byClass.Part and #byClass.Part or 0) + (byClass.MeshPart and #byClass.MeshPart or 0)
+                    local sounds = byClass.Sound and #byClass.Sound or 0
+                    summaryLabel.Text = ("Total: %d | Models: %d | Parts: %d | Sounds: %d"):format(count, models, parts, sounds)
+
+                    isScanning = false
+                    scanBtn.Active = true
+                    scanBtn.Text = "Rescan"
+                    renderList()
+                end)
+            end
+
+            cons[#cons + 1] = scanBtn.MouseButton1Click:Connect(runScan)
+            cons[#cons + 1] = tabTypes.MouseButton1Click:Connect(function()
+                viewMode = "types"
+                activeClassFilter = nil
+                renderList()
+            end)
+            cons[#cons + 1] = tabFolders.MouseButton1Click:Connect(function()
+                viewMode = "folders"
+                renderList()
+            end)
+            cons[#cons + 1] = tabItems.MouseButton1Click:Connect(function()
+                viewMode = "items"
+                renderList()
+            end)
+            cons[#cons + 1] = upBtn.MouseButton1Click:Connect(function()
+                if viewMode == "types" and activeClassFilter then
+                    activeClassFilter = nil
+                    renderList()
+                elseif viewMode == "folders" and currentFolder ~= game then
+                    currentFolder = currentFolder.Parent or game
+                    renderList()
+                end
+            end)
+            cons[#cons + 1] = exportContextBtn.MouseButton1Click:Connect(function()
+                if viewMode == "types" and activeClassFilter then
+                    local items = byClass[activeClassFilter] or { }
+                    openExportModal(activeClassFilter, items, activeClassFilter)
+                elseif viewMode == "folders" and currentFolder ~= game then
+                    openExportModal(currentFolder.Name, { currentFolder }, currentFolder.Name)
+                end
+            end)
+            cons[#cons + 1] = searchBox:GetPropertyChangedSignal("Text"):Connect(function()
+                if not isScanning then
+                    renderList()
+                end
+            end)
+
+            styleTabs()
+        end)
+    end
+end
+
 for i, v in script.Parent.Main.Contents.Buttons.Holder.List:GetChildren() do
     if v and v:IsA("TextButton") then
         tweens[v.Name] = {
@@ -13353,14 +14394,80 @@ local uis = game:GetService("UserInputService")
 
 if uis.TouchEnabled and not uis.KeyboardEnabled then
     script.Parent.Size = UDim2.fromScale(0.65, 0.65)
-    script.Parent.Main.TopbarZone.Buttons.Minimize.Visible = false
 end
 
 local oldRatio = script.Parent.UIAspectRatioConstraint.AspectRatio
 local oldSize = script.Parent.Size
+local screenGui = script:FindFirstAncestorOfClass("ScreenGui")
+
+-- Quick-restore floating pill (draggable, docked out of the way when minimized)
+local restorePill = Instance.new("TextButton")
+restorePill.Name = "KetamineRestorePill"
+restorePill.Parent = screenGui
+restorePill.AnchorPoint = Vector2.new(0.5, 0)
+restorePill.Position = UDim2.new(0.5, 0, 0, 12)
+restorePill.Size = UDim2.fromOffset(148, 30)
+restorePill.BackgroundColor3 = Color3.fromRGB(16, 16, 18)
+restorePill.BackgroundTransparency = 0.12
+restorePill.BorderSizePixel = 0
+restorePill.Text = "Ketamine  [+]"
+restorePill.TextColor3 = Color3.new(1, 1, 1)
+restorePill.TextSize = 14
+restorePill.FontFace = Font.new("rbxasset://fonts/families/Ubuntu.json", Enum.FontWeight.Medium, Enum.FontStyle.Normal, false)
+restorePill.Visible = false
+restorePill.ZIndex = 50
+
+local pillCorner = Instance.new("UICorner")
+pillCorner.CornerRadius = UDim.new(0, 8)
+pillCorner.Parent = restorePill
+
+local pillStroke = Instance.new("UIStroke")
+pillStroke.ApplyStrokeMode = Enum.ApplyStrokeMode.Border
+pillStroke.Color = Color3.fromRGB(85, 85, 95)
+pillStroke.Thickness = 1
+pillStroke.Transparency = 0.25
+pillStroke.Parent = restorePill
+
+local pillDragging, pillMoved, pillDragStart, pillStartPos, pillDragInput = false, false, nil, nil, nil
+cons[#cons + 1] = restorePill.InputBegan:Connect(function(input)
+    if input.UserInputType == Enum.UserInputType.MouseButton1 or input.UserInputType == Enum.UserInputType.Touch then
+        pillDragging = true
+        pillMoved = false
+        pillDragStart = input.Position
+        pillStartPos = restorePill.Position
+
+        local endCon
+        endCon = input.Changed:Connect(function()
+            if input.UserInputState == Enum.UserInputState.End then
+                pillDragging = false
+                if endCon then endCon:Disconnect() end
+            end
+        end)
+    end
+end)
+
+cons[#cons + 1] = restorePill.InputChanged:Connect(function(input)
+    if input.UserInputType == Enum.UserInputType.MouseMovement or input.UserInputType == Enum.UserInputType.Touch then
+        pillDragInput = input
+    end
+end)
+
+cons[#cons + 1] = uis.InputChanged:Connect(function(input)
+    if input == pillDragInput and pillDragging then
+        local delta = input.Position - pillDragStart
+        if delta.Magnitude > 5 then
+            pillMoved = true
+        end
+        restorePill.Position = UDim2.new(pillStartPos.X.Scale, pillStartPos.X.Offset + delta.X, pillStartPos.Y.Scale, pillStartPos.Y.Offset + delta.Y)
+    end
+end)
 
 local isMinimized = true
 local cooldown = false
+
+local function getTargetSize()
+    return UDim2.fromScale(oldSize.X.Scale * (settings.Window_scale / 100), oldSize.Y.Scale * (settings.Window_scale / 100))
+end
 
 local function minimize()
     if cooldown or isMinimized then return end
@@ -13368,27 +14475,20 @@ local function minimize()
     isMinimized = true
     cooldown = true
 
-    tweenService:Create(script.Parent.Main.Overlay, TweenInfo.new(0.5), {BackgroundTransparency = 0}):Play()
+    local shrinkInfo = TweenInfo.new(0.16, Enum.EasingStyle.Quad, Enum.EasingDirection.In)
+    tweenService:Create(script.Parent, shrinkInfo, { Size = UDim2.fromScale(0.02, 0.02) }):Play()
+    tweenService:Create(script.Parent.Main, shrinkInfo, { BackgroundTransparency = 1 }):Play()
 
-    task.wait(0.5)
-
-    script.Parent.Main.Contents.Visible = false
-    script.Parent.Main.TopbarZone.Visible = false
-
-    tweenService:Create(script.Parent.UIAspectRatioConstraint, TweenInfo.new(1, Enum.EasingStyle.Exponential, Enum.EasingDirection.Out), {AspectRatio = 1}):Play()
-    script.Parent:TweenSize(UDim2.fromScale(0.01, 0.01), Enum.EasingDirection.In, Enum.EasingStyle.Sine, 1, true)
-
-    task.wait(1)
+    task.wait(0.16)
 
     script.Parent.Visible = false
-
-    isMinimized = true
+    restorePill.Visible = true
     cooldown = false
 end
 
 cons[#cons + 1] = settings.Event:Connect(function(setting, value)
-    if setting == "Window_scale" then
-        script.Parent:TweenSize(UDim2.fromScale(oldSize.X.Scale * (value / 100), oldSize.Y.Scale * (value / 100)), Enum.EasingDirection.Out, Enum.EasingStyle.Sine, 1, true)
+    if setting == "Window_scale" and not isMinimized then
+        script.Parent:TweenSize(UDim2.fromScale(oldSize.X.Scale * (value / 100), oldSize.Y.Scale * (value / 100)), Enum.EasingDirection.Out, Enum.EasingStyle.Quad, 0.25, true)
     end
 end)
 
@@ -13398,29 +14498,28 @@ local function maximize()
     isMinimized = false
     cooldown = true
 
-    script.Parent.Visible = true
-    script.Parent.Main.Overlay.Visible = false
-    script.Parent.Main.Contents.Visible = false
-    script.Parent.Main.TopbarZone.Visible = false
-
-    script.Parent:TweenSize(UDim2.fromScale(oldSize.X.Scale * (settings.Window_scale / 100), oldSize.Y.Scale * (settings.Window_scale / 100)), Enum.EasingDirection.Out, Enum.EasingStyle.Sine, 1, true)
-    tweenService:Create(script.Parent.Main, TweenInfo.new(0.75), {BackgroundTransparency = 0}):Play()
-
-    task.wait(1)
-
-    tweenService:Create(script.Parent.UIAspectRatioConstraint, TweenInfo.new(1.25, Enum.EasingStyle.Exponential, Enum.EasingDirection.Out), {AspectRatio = oldRatio}):Play()
-
-    task.wait(0.35)
-
+    restorePill.Visible = false
+    script.Parent.UIAspectRatioConstraint.AspectRatio = oldRatio
     script.Parent.Main.Contents.Visible = true
     script.Parent.Main.TopbarZone.Visible = true
-    script.Parent.Main.Overlay.Visible = true
+    script.Parent.Main.Overlay.Visible = false
+    script.Parent.Main.Overlay.BackgroundTransparency = 1
+    script.Parent.Visible = true
 
-    tweenService:Create(script.Parent.Main.Overlay, TweenInfo.new(2), {BackgroundTransparency = 1}):Play()
+    local targetBg = not settings.Transparent and 0 or settings.Has_shadow and 0.2 or 0.05
+    local expandInfo = TweenInfo.new(0.18, Enum.EasingStyle.Quad, Enum.EasingDirection.Out)
+    tweenService:Create(script.Parent, expandInfo, { Size = getTargetSize() }):Play()
+    tweenService:Create(script.Parent.Main, expandInfo, { BackgroundTransparency = targetBg }):Play()
+    tweenService:Create(script.Parent.Shadow, expandInfo, { ImageTransparency = settings.Has_shadow and 0.2 or 1 }):Play()
 
-    isMinimized = false
+    task.wait(0.18)
     cooldown = false
 end
+
+cons[#cons + 1] = restorePill.MouseButton1Click:Connect(function()
+    if pillMoved then return end
+    maximize()
+end)
 
 cons[#cons+1] = script.Parent.Main.TopbarZone.Buttons.Minimize.MouseButton1Click:Connect(minimize)
 cons[#cons+1] = script.Parent.Main.TopbarZone.Buttons.Close.MouseButton1Click:Connect(function()
@@ -13429,6 +14528,7 @@ cons[#cons+1] = script.Parent.Main.TopbarZone.Buttons.Close.MouseButton1Click:Co
     shared.OnCloseEvent:Fire()
     shared.Global[shared._idx] = nil
 
+    restorePill:Destroy()
     script.Parent:Destroy()
     for i, v in cons do
         if v and v.Connected then
@@ -13443,14 +14543,18 @@ cons[#cons + 1] = game:GetService("Players").PlayerRemoving:Connect(function(plr
     end
 end)
 
-cons[#cons+1] = game:GetService("UserInputService").InputBegan:Connect(function(input, buzy)
+cons[#cons+1] = uis.InputBegan:Connect(function(input, buzy)
     if buzy or input.KeyCode ~= Enum.KeyCode.LeftControl and input.KeyCode ~= Enum.KeyCode.RightControl then return end
-    maximize()
+    if isMinimized then
+        maximize()
+    else
+        minimize()
+    end
 end)
 
 task.spawn(function()
     script.Parent.Shadow.ImageTransparency = 1
-    script.Parent.UIAspectRatioConstraint.AspectRatio = 1
+    script.Parent.UIAspectRatioConstraint.AspectRatio = oldRatio
     script.Parent.Size = UDim2.fromScale(0.05, 0.05)
     script.Parent.Main.BackgroundTransparency = 1
     script.Parent.Main.Contents.Visible = false
@@ -13458,9 +14562,7 @@ task.spawn(function()
     script.Parent.Main.TopbarZone.Visible = false
     script.Parent.Visible = false
 
-    repeat task.wait() until game:IsLoaded() and workspace.CurrentCamera and task.wait(1)
-
-    script.Parent.Visible = true
+    repeat task.wait() until game:IsLoaded() and workspace.CurrentCamera
 
     maximize()
 end)

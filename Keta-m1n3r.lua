@@ -509,7 +509,7 @@ do -- Set properties
     objects["Instance21"]["BackgroundTransparency"] = 1;
     objects["Instance21"]["ImageRectOffset"] = Vector2.new(0, 0);
     objects["Instance21"]["AnchorPoint"] = Vector2.new(0, 0.5);
-    objects["Instance21"]["Image"] = "rbxassetid://116368608257813";
+    objects["Instance21"]["Image"] = "";
     objects["Instance21"]["TileSize"] = UDim2.new(1, 0, 1, 0);
     objects["Instance21"]["ImageRectSize"] = Vector2.new(0, 0);
     objects["Instance21"]["SizeConstraint"] = Enum.SizeConstraint.RelativeXY;
@@ -15864,28 +15864,156 @@ do
     local LOGO_URL = "https://raw.githubusercontent.com/JakeHukari/Keta-m1n3r/main/keta-m1n3r-logo.png"
     local logoIcon = topbar:FindFirstChild("Icon")
     if logoIcon and logoIcon:IsA("ImageLabel") then
-        local getcustomasset = getfenv().getcustomasset or getfenv().getsynasset
-        local isfile = getfenv().isfile
-        local writefile = getfenv().writefile
+        logoIcon.Image = ""
+        logoIcon.ImageColor3 = Color3.new(1, 1, 1)
+        logoIcon.ScaleType = Enum.ScaleType.Fit
+
+        if not logoIcon:FindFirstChildOfClass("UICorner") then
+            local iconCorner = Instance.new("UICorner")
+            iconCorner.CornerRadius = UDim.new(0.22, 0)
+            iconCorner.Parent = logoIcon
+        end
+
+        -- Clean built-in pickaxe fallback (shown immediately and if getcustomasset is unavailable)
+        local fallbackPickaxe = Instance.new("Frame")
+        fallbackPickaxe.Name = "PickaxeFallback"
+        fallbackPickaxe.Parent = logoIcon
+        fallbackPickaxe.Size = UDim2.fromScale(1, 1)
+        fallbackPickaxe.BackgroundTransparency = 1
+        fallbackPickaxe.ZIndex = logoIcon.ZIndex + 1
+
+        local pickColor = Color3.fromRGB(181, 102, 255)
+
+        -- Diagonal handle
+        local handle = Instance.new("Frame")
+        handle.Name = "Handle"
+        handle.Parent = fallbackPickaxe
+        handle.AnchorPoint = Vector2.new(0.5, 0.5)
+        handle.Position = UDim2.fromScale(0.45, 0.55)
+        handle.Size = UDim2.fromScale(0.16, 0.72)
+        handle.Rotation = 45
+        handle.BackgroundColor3 = pickColor
+        handle.BorderSizePixel = 0
+        handle.ZIndex = fallbackPickaxe.ZIndex
+        local hc = Instance.new("UICorner")
+        hc.CornerRadius = UDim.new(0.35, 0)
+        hc.Parent = handle
+
+        -- Pickaxe head (collar + left/right blades)
+        local collar = Instance.new("Frame")
+        collar.Name = "Collar"
+        collar.Parent = fallbackPickaxe
+        collar.AnchorPoint = Vector2.new(0.5, 0.5)
+        collar.Position = UDim2.fromScale(0.62, 0.38)
+        collar.Size = UDim2.fromScale(0.24, 0.22)
+        collar.Rotation = 45
+        collar.BackgroundColor3 = pickColor
+        collar.BorderSizePixel = 0
+        collar.ZIndex = fallbackPickaxe.ZIndex + 1
+        local cc = Instance.new("UICorner")
+        cc.CornerRadius = UDim.new(0.25, 0)
+        cc.Parent = collar
+
+        local leftBlade = Instance.new("Frame")
+        leftBlade.Name = "LeftBlade"
+        leftBlade.Parent = fallbackPickaxe
+        leftBlade.AnchorPoint = Vector2.new(0.5, 0.5)
+        leftBlade.Position = UDim2.fromScale(0.46, 0.25)
+        leftBlade.Size = UDim2.fromScale(0.34, 0.13)
+        leftBlade.Rotation = 22
+        leftBlade.BackgroundColor3 = pickColor
+        leftBlade.BorderSizePixel = 0
+        leftBlade.ZIndex = fallbackPickaxe.ZIndex
+        local lbc = Instance.new("UICorner")
+        lbc.CornerRadius = UDim.new(0.5, 0)
+        lbc.Parent = leftBlade
+
+        local rightBlade = Instance.new("Frame")
+        rightBlade.Name = "RightBlade"
+        rightBlade.Parent = fallbackPickaxe
+        rightBlade.AnchorPoint = Vector2.new(0.5, 0.5)
+        rightBlade.Position = UDim2.fromScale(0.75, 0.54)
+        rightBlade.Size = UDim2.fromScale(0.13, 0.34)
+        rightBlade.Rotation = -22
+        rightBlade.BackgroundColor3 = pickColor
+        rightBlade.BorderSizePixel = 0
+        rightBlade.ZIndex = fallbackPickaxe.ZIndex
+        local rbc = Instance.new("UICorner")
+        rbc.CornerRadius = UDim.new(0.5, 0)
+        rbc.Parent = rightBlade
+
+        local env = getfenv()
+        local genv = type(env.getgenv) == "function" and env.getgenv() or nil
+        local function getExecFn(name)
+            if type(env[name]) == "function" then
+                return env[name]
+            end
+            if type(genv) == "table" and type(genv[name]) == "function" then
+                return genv[name]
+            end
+            return nil
+        end
+
+        local getcustomasset = getExecFn("getcustomasset") or getExecFn("getsynasset")
+        local isfile = getExecFn("isfile")
+        local readfile = getExecFn("readfile")
+        local writefile = getExecFn("writefile")
+        local reqFn = getExecFn("request")
+            or getExecFn("http_request")
+            or (type(env.http) == "table" and type(env.http.request) == "function" and env.http.request)
+            or (type(genv) == "table" and type(genv.http) == "table" and type(genv.http.request) == "function" and genv.http.request)
+            or (type(env.syn) == "table" and type(env.syn.request) == "function" and env.syn.request)
+            or (type(genv) == "table" and type(genv.syn) == "table" and type(genv.syn.request) == "function" and genv.syn.request)
+
+        local PNG_SIG = "\137PNG\r\n\26\n"
+        local function isValidPng(bytes)
+            return type(bytes) == "string" and #bytes > 24 and bytes:sub(1, 8) == PNG_SIG
+        end
+
         if getcustomasset then
             task.spawn(function()
-                local hasFile = false
+                local hasValidFile = false
                 if isfile then
                     local okCheck, exists = pcall(isfile, LOGO_PATH)
-                    hasFile = okCheck and exists
-                end
-                if not hasFile and writefile then
-                    local okFetch, data = pcall(function()
-                        return game:HttpGet(LOGO_URL)
-                    end)
-                    if okFetch and type(data) == "string" and #data > 0 then
-                        hasFile = pcall(writefile, LOGO_PATH, data)
+                    if okCheck and exists then
+                        if readfile then
+                            local okRead, existing = pcall(readfile, LOGO_PATH)
+                            hasValidFile = okRead and isValidPng(existing)
+                        else
+                            hasValidFile = true
+                        end
                     end
                 end
-                if hasFile and logoIcon and logoIcon.Parent then
+
+                if not hasValidFile and writefile then
+                    local data = nil
+                    if type(reqFn) == "function" then
+                        local okReq, res = pcall(reqFn, { Url = LOGO_URL, Method = "GET" })
+                        if okReq and type(res) == "table" and isValidPng(res.Body) then
+                            data = res.Body
+                        end
+                    end
+                    if not data then
+                        local okGet, body = pcall(function()
+                            return game:HttpGet(LOGO_URL)
+                        end)
+                        if okGet and isValidPng(body) then
+                            data = body
+                        end
+                    end
+                    if data then
+                        hasValidFile = pcall(writefile, LOGO_PATH, data)
+                    end
+                end
+
+                if hasValidFile and logoIcon and logoIcon.Parent then
                     local okAsset, assetId = pcall(getcustomasset, LOGO_PATH)
-                    if okAsset and assetId then
+                    if okAsset and type(assetId) == "string" and #assetId > 0 then
+                        logoIcon.ImageColor3 = Color3.new(1, 1, 1)
                         logoIcon.Image = assetId
+                        if fallbackPickaxe and fallbackPickaxe.Parent then
+                            fallbackPickaxe.Visible = false
+                        end
                     end
                 end
             end)
@@ -15987,7 +16115,7 @@ do
                 desc.BackgroundColor3 = themePalette.accent
             end
         elseif desc:IsA("ImageLabel") or desc:IsA("ImageButton") then
-            if isBrightWhite(desc.ImageColor3) and desc.Name ~= "Shadow" and desc.Name ~= "Glow" then
+            if isBrightWhite(desc.ImageColor3) and desc.Name ~= "Shadow" and desc.Name ~= "Glow" and desc ~= logoIcon then
                 desc.ImageColor3 = themePalette.textPrimary
             end
         end

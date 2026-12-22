@@ -9593,7 +9593,13 @@ local settings = {
             instance.Label.Text = "Decompile limit [ " .. state .. " / 50 scripts at the same time ]"
         end
     end},
-    {"Ignore_spammy_logs", true}
+    {"Ignore_spammy_logs", true},
+    {"SEPARATOR", "Export Settings"},
+    {"Export_as_JSON", false, function(state, instance)
+        if instance then
+            instance.Label.Text = state and "Export format: JSON metadata (.json)" or "Export format: Roblox Studio (.rbxmx)"
+        end
+    end}
 }
 
 local function find(index)
@@ -13480,6 +13486,116 @@ do
                 "Value", "Enabled", "Brightness", "Range", "Rate", "Lifetime"
             }
 
+            local contentProps = {
+                MeshId = true, TextureID = true, TextureId = true, SoundId = true,
+                AnimationId = true, Image = true, Texture = true,
+                ShirtTemplate = true, PantsTemplate = true, Graphic = true
+            }
+
+            local function escapeXml(str)
+                local s = tostring(str or "")
+                    :gsub("[%z\1-\8\11\12\14-\31]", "")
+                    :gsub("&", "&amp;")
+                    :gsub("<", "&lt;")
+                    :gsub(">", "&gt;")
+                    :gsub("\"", "&quot;")
+                    :gsub("'", "&apos;")
+                return s
+            end
+
+            local function wrapCdata(str)
+                local s = tostring(str or ""):gsub("[%z\1-\8\11\12\14-\31]", ""):gsub("]]>", "]]]]><![CDATA[>")
+                return "<![CDATA[" .. s .. "]]>"
+            end
+
+            local function fmtNum(n)
+                if n ~= n or n == math.huge or n == -math.huge then
+                    return "0"
+                end
+                return tostring(n)
+            end
+
+            local function serializeXmlProp(inst, prop, val)
+                local xmlName = (prop == "Size" and inst:IsA("BasePart")) and "size" or prop
+                local t = typeof(val)
+                if t == "string" then
+                    if contentProps[prop] then
+                        return ("\t\t\t<Content name=\"%s\"><url>%s</url></Content>"):format(xmlName, escapeXml(val))
+                    end
+                    return ("\t\t\t<string name=\"%s\">%s</string>"):format(xmlName, escapeXml(val))
+                elseif t == "boolean" then
+                    return ("\t\t\t<bool name=\"%s\">%s</bool>"):format(xmlName, val and "true" or "false")
+                elseif t == "number" then
+                    return ("\t\t\t<float name=\"%s\">%s</float>"):format(xmlName, fmtNum(val))
+                elseif t == "Vector3" then
+                    return ("\t\t\t<Vector3 name=\"%s\"><X>%s</X><Y>%s</Y><Z>%s</Z></Vector3>"):format(xmlName, fmtNum(val.X), fmtNum(val.Y), fmtNum(val.Z))
+                elseif t == "Vector2" then
+                    return ("\t\t\t<Vector2 name=\"%s\"><X>%s</X><Y>%s</Y></Vector2>"):format(xmlName, fmtNum(val.X), fmtNum(val.Y))
+                elseif t == "Color3" then
+                    return ("\t\t\t<Color3 name=\"%s\"><R>%s</R><G>%s</G><B>%s</B></Color3>"):format(xmlName, fmtNum(val.R), fmtNum(val.G), fmtNum(val.B))
+                elseif t == "CFrame" then
+                    local x, y, z, r00, r01, r02, r10, r11, r12, r20, r21, r22 = val:GetComponents()
+                    return ("\t\t\t<CoordinateFrame name=\"%s\"><X>%s</X><Y>%s</Y><Z>%s</Z><R00>%s</R00><R01>%s</R01><R02>%s</R02><R10>%s</R10><R11>%s</R11><R12>%s</R12><R20>%s</R20><R21>%s</R21><R22>%s</R22></CoordinateFrame>"):format(
+                        xmlName, fmtNum(x), fmtNum(y), fmtNum(z),
+                        fmtNum(r00), fmtNum(r01), fmtNum(r02),
+                        fmtNum(r10), fmtNum(r11), fmtNum(r12),
+                        fmtNum(r20), fmtNum(r21), fmtNum(r22)
+                    )
+                elseif t == "EnumItem" then
+                    return ("\t\t\t<token name=\"%s\">%d</token>"):format(xmlName, val.Value)
+                end
+                return nil
+            end
+
+            local function serializeInstanceToRbxmxNode(inst, depth, includeChildren, outLines, refCounter)
+                depth = depth or 0
+                refCounter.n += 1
+                local refId = "RBX" .. tostring(refCounter.n)
+                local indent = string.rep("\t", depth + 1)
+                outLines[#outLines + 1] = ("%s<Item class=\"%s\" referent=\"%s\">"):format(indent, escapeXml(inst.ClassName), refId)
+                outLines[#outLines + 1] = indent .. "\t<Properties>"
+                outLines[#outLines + 1] = ("%s\t\t<string name=\"Name\">%s</string>"):format(indent, escapeXml(inst.Name))
+
+                for _, prop in propProbe do
+                    local ok, val = pcall(function() return inst[prop] end)
+                    if ok and val ~= nil then
+                        local line = serializeXmlProp(inst, prop, val)
+                        if line then
+                            outLines[#outLines + 1] = indent .. line:sub(3)
+                        end
+                    end
+                end
+
+                if (inst:IsA("LocalScript") or inst:IsA("ModuleScript") or inst:IsA("Script")) and getfenv().decompile then
+                    local okDec, src = pcall(getfenv().decompile, inst)
+                    if okDec and typeof(src) == "string" then
+                        outLines[#outLines + 1] = ("%s\t\t<ProtectedString name=\"Source\">%s</ProtectedString>"):format(indent, wrapCdata(src))
+                    end
+                end
+
+                outLines[#outLines + 1] = indent .. "\t</Properties>"
+
+                if includeChildren ~= false and depth < 6 then
+                    local children = inst:GetChildren()
+                    for i = 1, math.min(#children, 200) do
+                        serializeInstanceToRbxmxNode(children[i], depth + 1, true, outLines, refCounter)
+                    end
+                end
+
+                outLines[#outLines + 1] = indent .. "</Item>"
+            end
+
+            local function serializeInstanceToRbxmx(inst, includeChildren)
+                local outLines = {
+                    "<roblox xmlns:xmime=\"http://www.w3.org/2005/05/xmlmime\" xmlns:xsi=\"http://www.w3.org/2001/XMLSchema-instance\" xsi:noNamespaceSchemaLocation=\"http://www.roblox.com/roblox.xsd\" version=\"4\">",
+                    "\t<External>null</External>",
+                    "\t<External>nil</External>"
+                }
+                serializeInstanceToRbxmxNode(inst, 0, includeChildren, outLines, { n = 0 })
+                outLines[#outLines + 1] = "</roblox>"
+                return table.concat(outLines, "\n")
+            end
+
             local function serializeInstance(inst, depth, includeChildren)
                 depth = depth or 0
                 local data = {
@@ -14036,10 +14152,17 @@ do
                 if isScanning or isExporting then return end
                 pendingExportTargets = targets
                 pendingExportLabel = label
+                local asJson = settings.Export_as_JSON
                 mTitle.Text = ("Export %s (%d)"):format(label, #targets)
                 mPathInput.Text = "Ketamine/AssetExports/" .. tostring(game.PlaceId) .. "/" .. sanitizeSegment(suggestedSubfolder or label)
                 mStatus.TextColor3 = Color3.fromRGB(190, 190, 190)
-                mStatus.Text = canWriteFiles and "Exports JSON metadata + properties + _manifest.json" or "Your executor does not support writefile / makefolder."
+                if not canWriteFiles then
+                    mStatus.Text = "Your executor does not support writefile / makefolder."
+                elseif asJson then
+                    mStatus.Text = "Format: JSON (.json) + _manifest.json  (change in Settings)"
+                else
+                    mStatus.Text = "Format: Roblox Studio Model (.rbxmx)  (JSON option in Settings)"
+                end
                 modalOverlay.Visible = true
             end
 
@@ -14079,10 +14202,13 @@ do
                         return
                     end
 
+                    local asJson = settings.Export_as_JSON
+                    local ext = asJson and ".json" or ".rbxmx"
                     local usedNames = { }
                     local manifest = {
                         PlaceId = game.PlaceId,
                         Label = pendingExportLabel,
+                        Format = asJson and "json" or "rbxmx",
                         ExportedAt = os.date("!%Y-%m-%dT%H:%M:%SZ"),
                         Total = #pendingExportTargets,
                         Items = { }
@@ -14093,16 +14219,21 @@ do
                         if inst and inst.Parent then
                             local base = sanitizeSegment(inst.ClassName .. "__" .. inst.Name)
                             if #base > 100 then base = base:sub(1, 100) end
-                            local fname = base .. ".json"
+                            local fname = base .. ext
                             local n = 2
                             while usedNames[fname:lower()] do
-                                fname = base .. "_" .. tostring(n) .. ".json"
+                                fname = base .. "_" .. tostring(n) .. ext
                                 n += 1
                             end
                             usedNames[fname:lower()] = true
 
+                            local includeChildren = #pendingExportTargets == 1 or inst:IsA("Model") or inst:IsA("Folder") or inst:IsA("Tool")
                             local okSer, payload = pcall(function()
-                                return http:JSONEncode(serializeInstance(inst, 0, #pendingExportTargets == 1))
+                                if asJson then
+                                    return http:JSONEncode(serializeInstance(inst, 0, includeChildren))
+                                else
+                                    return serializeInstanceToRbxmx(inst, includeChildren)
+                                end
                             end)
                             if okSer then
                                 local okWrite = pcall(getfenv().writefile, folderPath .. "/" .. fname, payload)

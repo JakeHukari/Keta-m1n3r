@@ -13412,7 +13412,7 @@ do
                 "Value", "Enabled", "Brightness", "Range", "Rate", "Lifetime"
             }
 
-            local function serializeInstance(inst, depth)
+            local function serializeInstance(inst, depth, includeChildren)
                 depth = depth or 0
                 local data = {
                     Name = inst.Name,
@@ -13442,12 +13442,12 @@ do
                     data.Tags = tags
                 end
 
-                if depth < 4 then
+                if includeChildren ~= false and depth < 4 then
                     local children = inst:GetChildren()
                     if #children > 0 then
                         data.Children = { }
                         for i = 1, math.min(#children, 100) do
-                            data.Children[#data.Children + 1] = serializeInstance(children[i], depth + 1)
+                            data.Children[#data.Children + 1] = serializeInstance(children[i], depth + 1, true)
                         end
                     end
                 end
@@ -13455,7 +13455,7 @@ do
                 return data
             end
 
-            -- Top bar: Scan button + Search box
+            -- Top bar: Scan button + Search box + Overall Export All button
             local topBar = Instance.new("Frame")
             topBar.Name = "TopBar"
             topBar.Parent = exportPage
@@ -13467,7 +13467,7 @@ do
             scanBtn.Name = "ScanButton"
             scanBtn.Parent = topBar
             scanBtn.Position = UDim2.new(0, 0, 0, 0)
-            scanBtn.Size = UDim2.new(0.22, 0, 1, 0)
+            scanBtn.Size = UDim2.new(0.2, 0, 1, 0)
             scanBtn.BackgroundColor3 = Color3.fromRGB(43, 177, 255)
             scanBtn.BackgroundTransparency = 0.65
             scanBtn.BorderSizePixel = 0
@@ -13490,8 +13490,8 @@ do
             local searchFrame = Instance.new("Frame")
             searchFrame.Name = "SearchFrame"
             searchFrame.Parent = topBar
-            searchFrame.Position = UDim2.new(0.235, 0, 0, 0)
-            searchFrame.Size = UDim2.new(0.765, 0, 1, 0)
+            searchFrame.Position = UDim2.new(0.215, 0, 0, 0)
+            searchFrame.Size = UDim2.new(0.56, 0, 1, 0)
             searchFrame.BackgroundColor3 = Color3.new(0, 0, 0)
             searchFrame.BackgroundTransparency = 0.5
             searchFrame.BorderSizePixel = 0
@@ -13521,6 +13521,53 @@ do
             searchBox.TextXAlignment = Enum.TextXAlignment.Left
             searchBox.ClearTextOnFocus = false
             searchBox.FontFace = Font.new("rbxasset://fonts/families/Ubuntu.json", Enum.FontWeight.Regular, Enum.FontStyle.Normal, false)
+
+            local exportAllBtn = Instance.new("TextButton")
+            exportAllBtn.Name = "ExportAllButton"
+            exportAllBtn.Parent = topBar
+            exportAllBtn.Position = UDim2.new(0.79, 0, 0, 0)
+            exportAllBtn.Size = UDim2.new(0.21, 0, 1, 0)
+            exportAllBtn.BackgroundColor3 = Color3.new(0, 0, 0)
+            exportAllBtn.BackgroundTransparency = 0.7
+            exportAllBtn.BorderSizePixel = 0
+            exportAllBtn.Text = "Export All"
+            exportAllBtn.TextColor3 = Color3.new(1, 1, 1)
+            exportAllBtn.TextTransparency = 0.55
+            exportAllBtn.TextScaled = true
+            exportAllBtn.Active = false
+            exportAllBtn.Selectable = false
+            exportAllBtn.AutoButtonColor = false
+            exportAllBtn.FontFace = Font.new("rbxasset://fonts/families/Ubuntu.json", Enum.FontWeight.Bold, Enum.FontStyle.Normal, false)
+
+            local expAllCorner = Instance.new("UICorner")
+            expAllCorner.CornerRadius = UDim.new(0.2, 0)
+            expAllCorner.Parent = exportAllBtn
+
+            local expAllStroke = Instance.new("UIStroke")
+            expAllStroke.ApplyStrokeMode = Enum.ApplyStrokeMode.Border
+            expAllStroke.Color = Color3.new(0.294118, 0.294118, 0.294118)
+            expAllStroke.Thickness = 1
+            expAllStroke.Transparency = 0.7
+            expAllStroke.Parent = exportAllBtn
+
+            local expAllPad = Instance.new("UIPadding")
+            expAllPad.PaddingTop = UDim.new(0.18, 0)
+            expAllPad.PaddingBottom = UDim.new(0.18, 0)
+            expAllPad.PaddingLeft = UDim.new(0.06, 0)
+            expAllPad.PaddingRight = UDim.new(0.06, 0)
+            expAllPad.Parent = exportAllBtn
+
+            local scanCompleted = false
+            local function setExportAllState(enabled, label)
+                exportAllBtn.Active = enabled
+                exportAllBtn.Selectable = enabled
+                exportAllBtn.AutoButtonColor = enabled
+                exportAllBtn.Text = label or "Export All"
+                exportAllBtn.TextTransparency = enabled and 0 or 0.55
+                exportAllBtn.BackgroundColor3 = enabled and Color3.fromRGB(43, 177, 255) or Color3.new(0, 0, 0)
+                exportAllBtn.BackgroundTransparency = enabled and 0.65 or 0.7
+                expAllStroke.Transparency = enabled and 0.35 or 0.7
+            end
 
             -- Summary + Mode Tabs row
             local subBar = Instance.new("Frame")
@@ -13864,7 +13911,7 @@ do
                             usedNames[fname:lower()] = true
 
                             local okSer, payload = pcall(function()
-                                return http:JSONEncode(serializeInstance(inst, 0))
+                                return http:JSONEncode(serializeInstance(inst, 0, #pendingExportTargets == 1))
                             end)
                             if okSer then
                                 local okWrite = pcall(getfenv().writefile, folderPath .. "/" .. fname, payload)
@@ -13997,6 +14044,13 @@ do
                     pc.CornerRadius = UDim.new(0.2, 0)
                     pc.Parent = pBtn
 
+                    local pp = Instance.new("UIPadding")
+                    pp.PaddingTop = UDim.new(0.14, 0)
+                    pp.PaddingBottom = UDim.new(0.14, 0)
+                    pp.PaddingLeft = UDim.new(0.06, 0)
+                    pp.PaddingRight = UDim.new(0.06, 0)
+                    pp.Parent = pBtn
+
                     pBtn.MouseButton1Click:Connect(primaryCb)
                 end
             end
@@ -14032,7 +14086,7 @@ do
                         addRow(
                             entry.cls,
                             ("%d instance(s) in scanned environment"):format(#entry.items),
-                            "Export All",
+                            "Export filetype",
                             function()
                                 openExportModal(entry.cls, entry.items, entry.cls)
                             end,
@@ -14145,6 +14199,8 @@ do
             local function runScan()
                 if isScanning then return end
                 isScanning = true
+                scanCompleted = false
+                setExportAllState(false, "Scanning...")
                 scanBtn.Active = false
                 scanBtn.Text = "Scanning..."
                 summaryLabel.Text = "Indexing game services..."
@@ -14180,11 +14236,18 @@ do
                     summaryLabel.Text = ("Total: %d | Models: %d | Parts: %d | Sounds: %d"):format(count, models, parts, sounds)
 
                     isScanning = false
+                    scanCompleted = true
+                    setExportAllState(count > 0, "Export All")
                     scanBtn.Active = true
                     scanBtn.Text = "Rescan"
                     renderList()
                 end)
             end
+
+            cons[#cons + 1] = exportAllBtn.MouseButton1Click:Connect(function()
+                if not scanCompleted or isScanning or isExporting then return end
+                openExportModal("Full Workspace Dump", scannedInstances, "FullDump")
+            end)
 
             cons[#cons + 1] = scanBtn.MouseButton1Click:Connect(runScan)
             cons[#cons + 1] = tabTypes.MouseButton1Click:Connect(function()

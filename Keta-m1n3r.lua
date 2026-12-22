@@ -7949,495 +7949,15 @@ return {
     { "1.1", "CSpy been renamed to Ketamine, added Script scanner & http spy." },
     { "1.2", "Fixed lags who been caused by Script scanner & improved it's speed, added ability to hook arguments in remote & event spies." },
     { "1.3", "Added changelogs, fixed http spy error (not fatal) on bad executors, added memory scanner. <b>Now unavailable pages such as memory scanner not visible on unsupported executors.</b>" },
-    { "2.0", "Keta-m1n3r Release: modernized dark IDE UI/UX, pickaxe rebrand, quick minimize floating pill (Ctrl toggle), Script Scanner exporter, dedicated Asset Explorer & Exporter (Studio .rbxmx + JSON, Workspace/Storage scopes & attribute presets), spy pause/reset/replay controls, and major bug/leak fixes." }
+    { "2.0", "Keta-m1n3r Release: modernized dark IDE UI/UX, pickaxe rebrand, quick minimize floating pill (Ctrl toggle), Script Scanner exporter, dedicated Asset Explorer & Exporter (Studio .rbxmx + JSON, Workspace/Storage scopes & attribute presets), spy pause/reset/replay controls, and major bug/leak fixes." },
+    { "2.1", "Unified Network & Event Inspector: condensed Remote Spy, Event Spy, and HTTP Spy into a single tabbed DevTools workbench with live Edit & Resend, real-time Intercept (Hold / Edit / Forward / Drop), exact Response & latency viewer, Repeat burst replay, and a dedicated Rules manager." }
 }
     end;
 
     modules[objects["Instance12"]] = function()
         local script = objects["Instance12"];
-return function(shared, page)
-    local ui = page:FindFirstAncestorOfClass("ScreenGui")
-    local cons = shared.Connections
-    local hooks = shared.HookFunction -- custom safe hooks
-    local settings = shared.Settings
-
-    local codeBox = shared.CodeBox(page.TextBox, shared.UseEnv)
-    codeBox.Text = "Welcome to Keta-m1n3r - Event Spy!\n-- Waiting for Bindables --"
-
-    local logExample = page.Logs.Log
-    logExample.Parent = page
-    logExample.Visible = false
-
-
-    local hooksAvailable = type(getfenv().hookmetamethod) == "function"
-        and type(getfenv().hookfunction) == "function"
-        and type(getfenv().getnamecallmethod) == "function"
-
-    local logStack = shared:AddObject({ })
-    local function append(list, ...)
-        for i = 1, select("#", ...) do
-            list[i] = select(i, ...) or false
-        end
-    end
-
-    local stack = shared:AddObject({ })
-    local function pop()
-        table.clear(stack)
-
-        for i = 1, 5 do
-            table.insert(stack, logStack[1])
-            table.remove(logStack, 1)
-        end
-
-        return unpack(stack)
-    end
-
-    local order = ((2 ^ 31) - 1)
-    local selection = shared:AddObject({ })
-    local ignore = shared:AddObject({ })
-    local block = shared:AddObject({ })
-    local hookArgs = shared:AddObject({ })
-    local logSpeed = shared:AddObject({ })
-    local logs = shared:AddObject({ })
-    local limit = 4
-    local paused = false
-
-    local function appendLog() -- never call that function inside the hooked function, because it will lack capabilities and cause an error
-        if #logStack == 0 then return end
-
-        local success, name, event, args, caller, got = pcall(pop)
-        if paused or not success or ignore[event.Name] or ignore[event] or settings.Ignore_spammy_logs and ((tonumber(logSpeed[event]) or 0) > limit or (tonumber(logSpeed[event.Name]) or 0) > limit) then return end
-        local n = event.Name
-
-        logSpeed[event] = (tonumber(logSpeed[event]) or 0) + 1
-        logSpeed[n] = (tonumber(logSpeed[n]) or 0) + 1
-
-        local log = shared:AddButton(logExample:Clone())
-
-        table.insert(logs, 1, log)
-        while #logs > math.max(settings.Maximum_log_amount * 5, 1) do
-            local log = table.remove(logs, #logs)
-            log:Destroy()
-        end
-
-        local sArgs = "-- Failed to convert arguments to string (somehow)"
-        local path = shared.ToString.ToString(event)
-
-        if not settings.Create_arguments_as_variable then
-            sArgs = "-- " .. event.ClassName .. "\n\n" .. (event:IsA("BindableFunction") and "local result = " .. path .. ":Invoke" or path .. ":Fire") .. shared.ToString.CreateArguments(args)
-        else
-            sArgs = "-- " .. event.ClassName .. "\n\nlocal args = " .. shared.ToString.ToString(args, -1) .. "\n\n" .. (event:IsA("BindableFunction") and "local result = " .. path .. ":Invoke" or path .. ":Fire") .. "(unpack(args))"
-        end
-
-        local eArgs, changes = sArgs:gsub(shared.ToString.EscapePattern("game:GetService(\"HttpService\")"), "http")
-        if changes >= 2 then
-            local split = eArgs:split("\n")
-            table.insert(split, 3, "local http = game:GetService(\"HttpService\")")
-
-            sArgs = table.concat(split, "\n")
-        end
-
-        if settings.Create_event_as_variable then
-            local split = sArgs:gsub(shared.ToString.EscapePattern(path), "object"):split("\n")
-            table.insert(split, 3, "local object = " .. path)
-
-            sArgs = table.concat(split, "\n")
-        end
-
-        log.Parent = page.Logs
-        log.Visible = true
-        log.LayoutOrder = order
-        log.Contents.Frame.BackgroundColor3 = event:IsA("BindableFunction") and Color3.fromRGB(170, 85, 255) or Color3.fromRGB(255, 200, 0)
-        log.Contents.Label.Text = name
-        log.Contents.Label.TextColor3 = Color3.new(1, 1, 1):Lerp(Color3.new(0.8, 0, 0), ((block[event] or block[event.Name]) and event:IsA("BindableFunction")) and 0.2 or 0):Lerp(Color3.new(0, 0.8, 0.4), (hookArgs[event] or hookArgs[event.Name]) and 0.2 or 0)
-        log.MouseButton1Click:Connect(function()
-            for _, log in logs do
-                if log and log.Parent then
-                    log.Contents.Selection.BackgroundTransparency = 1
-                end
-            end
-
-            log.Contents.Selection.BackgroundTransparency = 0.9
-
-            selection[1] = event
-            selection[2] = args
-            selection[3] = got
-            selection[4] = caller
-
-            codeBox.Text = sArgs
-        end)
-
-        order -= 1
-
-        if event:IsA("BindableFunction") then
-            while log.Parent and got and not got[1] do task.wait() end
-            if got and got[1] then
-                sArgs ..= "\n-- Got:\n--[[" .. shared.ToString.ToString(got[1]) .. "]]--"
-                if selection[1] == event and selection[3] == got then
-                    codeBox.Text = sArgs
-                end
-            end
-        end
-    end
-
-    local alive = true
-    cons[#cons + 1] = shared.OnCloseEvent.Event:Connect(function()
-        alive = false
-    end)
-
-    task.spawn(function()
-        while alive and task.wait(5) do
-            for i in logSpeed do
-                logSpeed[i] = 0
-            end
-        end
-    end)
-
-    cons[#cons + 1] = game:GetService("RunService").RenderStepped:Connect(function()
-        while #logStack > 0 do
-            task.spawn(appendLog)
-        end
-    end)
-
-    local function addLogToStack(event, args, caller, got)
-        local name = event.Name or tostring(event)
-        if #name > 13 then
-            name = name:sub(1, 11) .. "..."
-        end
-
-        append(logStack, name, event, args, caller or false, got or false)
-    end
-
-    local checkcaller = getfenv().checkcaller or function()
-        return true
-    end
-
-    local caller
-    local getcaller = getfenv().getcallingscript
-
-    local function callcheck()
-        local caller = checkcaller()
-        if settings.Log_executor_function_calls == 1 and not caller or settings.Log_executor_function_calls == 2 or settings.Log_executor_function_calls == 3 and caller then
-            return true
-        end
-
-        return false
-    end
-
-    if hooksAvailable then
-        task.spawn(function()
-            local fire = hooks.HookFunction(Instance.new("BindableEvent").Fire, function(old, self, ...)
-                local cllr = caller
-                caller = nil
-
-                if typeof(self) ~= "Instance" or self.ClassName ~= "BindableEvent" then
-                    return old(self, ...)
-                end
-
-                local args = shared:AddObject({ ... })
-                local newArgs = hookArgs[self] or hookArgs[self.Name]
-                if newArgs then
-                    local max = 0
-                    for idx, val in newArgs do
-                        args[idx] = val
-                    end
-                end
-
-                if callcheck() then
-                    addLogToStack(self, args, cllr or getcaller(), nil)
-                end; if block[self] or block[self.Name] then return end
-
-                return old(self, unpack(args))
-            end)
-
-            local invoke = hooks.HookFunction(Instance.new("BindableFunction").Invoke, function(old, self, ...)
-                local cllr = caller
-                caller = nil
-
-                if typeof(self) ~= "Instance" or self.ClassName ~= "BindableFunction" then
-                    return old(self, ...)
-                end
-
-                local args = shared:AddObject({ ... })
-                local newArgs = hookArgs[self] or hookArgs[self.Name]
-                if newArgs then
-                    local max = 0
-                    for idx, val in newArgs do
-                        args[idx] = val
-                    end
-                end
-
-                if not block[self] and not block[self.Name] then
-                    local got = shared:AddObject({ })
-                    if callcheck() then
-                        addLogToStack(self, args, cllr or getcaller(), got)
-                    end
-
-                    append(got, { old(self, unpack(args)) })
-
-                    return unpack(got[1])
-                else
-                    if callcheck() then
-                        addLogToStack(self, args, cllr or getcaller(), nil)
-                    end
-                end
-            end)
-
-            local getnamecall = getfenv().getnamecallmethod
-            hooks.HookMetaMethod("__namecall", function(old, self, ...)
-                if typeof(self) ~= "Instance" then
-                    return old(self, ...)
-                end
-
-                local method = getnamecall():gsub("\0", "")
-                method = method:sub(1, 1):upper() .. method:sub(2)
-
-                if getcaller then
-                    caller = getcaller()
-                end
-
-                if method == "Fire" and self.ClassName == "BindableEvent" then
-                    return fire(self, ...)
-                elseif method == "Invoke" and self.ClassName == "BindableFunction" then
-                    return invoke(self, ...)
-                end
-
-                return old(self, ...)
-            end)
-        end)
-    else
-        task.spawn(function()
-            local setUp = shared:AddObject({ })
-            local getcb = getfenv().getcallbackvalue
-
-            local function setup(instance: Instance)
-                if not instance or setUp[instance] then return end
-                setUp[instance] = true
-
-                if instance:IsA("BindableEvent") then
-                    cons[#cons + 1] = instance.Event:Connect(function(...)
-                        if settings.Log_executor_function_calls == 2 or instance:IsDescendantOf(ui) and settings.Log_executor_function_calls == 3 or not instance:IsDescendantOf(ui) and settings.Log_executor_function_calls == 1 then
-                            addLogToStack(instance, shared:AddObject({ ... }), nil, nil)
-                        end
-                    end)
-                elseif instance:IsA("BindableFunction") and getcb then
-                    local success, value = pcall(getcb, instance, "OnInvoke")
-                    if success and typeof(value) == "function" then
-                        hooks.HookFunction(value, function(old, ...)
-                            if settings.Log_executor_function_calls <= 2 then
-                                local got = shared:AddObject({ })
-
-                                addLogToStack(instance, shared:AddObject({ ... }), nil, got)
-                                append(got, { old(...) })
-
-                                return unpack(got[1])
-                            else
-                                return old(...)
-                            end
-                        end)
-                    end
-                end
-            end
-
-            if getfenv().getinstances then
-                for _, v in getfenv().getinstances() do
-                    task.spawn(setup, v)
-                end
-            end
-            if getfenv().getnilinstances then
-                for _, v in getfenv().getnilinstances() do
-                    task.spawn(setup, v)
-                end
-            end
-
-            for _, v in game:GetDescendants() do
-                task.spawn(setup, v)
-            end
-            cons[#cons + 1] = game.DescendantAdded:Connect(setup)
-        end)
-    end
-
-    local button = page.Buttons.Button
-    button.Visible = false
-
-    local function addButton(text, callback)
-        local button = button:Clone()
-        button.Parent = page.Buttons
-        button.Visible = true
-        button.Name = text
-
-        if typeof(text) == "string" and text ~= "" then
-            shared:AddButton(button)
-
-            button.Separator:Destroy()
-            button.Contents.Label.Text = text
-            cons[#cons + 1] = button.MouseButton1Click:Connect(function()
-                callback(button)
-            end)
-        else
-            button.Contents:Destroy()
-            button.Separator.Visible = true
-        end
-
-        return button
-    end
-
-    local clipboard = shared.Clipboard
-    addButton("Copy code to clipboard", function(btn)
-        clipboard(codeBox.Text)
-        shared:FlashButton(btn, "Copied!")
-    end)
-    addButton("Copy path to clipboard", function(btn)
-        if selection[1] then
-            clipboard(shared.ToString.ToString(selection[1]))
-            shared:FlashButton(btn, "Copied!")
-        end
-    end)
-    addButton("Copy args to clipboard", function(btn)
-        if selection[1] then
-            clipboard(shared.ToString.ToString(selection[2]))
-            shared:FlashButton(btn, "Copied!")
-        end
-    end)
-    addButton("Copy result to clipboard", function(btn)
-        if selection[3] and selection[3][1] then
-            clipboard(shared.ToString.ToString(selection[3][1]))
-            shared:FlashButton(btn, "Copied!")
-        end
-    end)
-    addButton("Copy caller to clipboard", function(btn)
-        if selection[4] then
-            clipboard(shared.ToString.ToString(selection[4]))
-            shared:FlashButton(btn, "Copied!")
-        end
-    end)
-    addButton("Run code", function()
-        if selection[1] then
-            if selection[1]:IsA("BindableFunction") then
-                selection[1]:Invoke(unpack(selection[2]))
-            else
-                selection[1]:Fire(unpack(selection[2]))
-            end
-        end
-    end)
-
-    addButton("Block remote [Object]", function()
-        if selection[1] then
-            block[selection[1]] = true
-        end
-    end)
-    addButton("Block remote [Name]", function()
-        if selection[1] then
-            block[selection[1].Name] = true
-        end
-    end)
-
-    addButton("Clear logs", function()
-        for _, log in logs do
-            log:Destroy()
-        end
-
-        table.clear(logs)
-    end)
-
-    addButton("Pause logging", function(btn)
-        paused = not paused
-        btn.Contents.Label.Text = paused and "Resume logging" or "Pause logging"
-    end)
-
-    addButton("Reset blocks / ignores", function(btn)
-        table.clear(block)
-        table.clear(ignore)
-        table.clear(hookArgs)
-        shared:FlashButton(btn, "Reset!")
-    end)
-
-    addButton("Ignore remote [Object]", function()
-        if selection[1] then
-            ignore[selection[1]] = true
-        end
-    end)
-    addButton("Ignore remote [Name]", function()
-        if selection[1] then
-            ignore[selection[1].Name] = true
-        end
-    end)
-
-    addButton("Decompile", function()
-        if selection[4] then
-            local dec = getfenv().decompile
-            codeBox.Text = "local script = " .. shared.ToString.ToString(selection[4]) .. "\n" .. (dec and dec(selection[4]) or "-- \"decompile\" is not available in this executor")
-        end
-    end)
-
-    local hooking = shared:AddObject({ false })
-    addButton("Hook args [Object]", function(button)
-        if hooking[1] and hooking[1] ~= button.Name then return end
-
-        if not hooking[1] and selection[1] then
-            hooking[1] = button.Name
-            hooking[2] = selection[1]
-            hooking[3] = codeBox.Text
-
-            button.Contents.Label.Text = "HOOK"
-            codeBox.Text = "return " .. shared.ToString.ToString(selection[2], -1)
-        elseif hooking[1] then
-            button.Contents.Label.Text = button.Name
-
-            local su, func = pcall(loadstring, codeBox.Text)
-            if su then
-                local s, hookedResult = pcall(func)
-                if typeof(hookedResult) == "table" then
-                    hookArgs[hooking[2]] = hookedResult
-                else
-                    hookArgs[hooking[2]] = nil
-                end
-            else
-                hookArgs[hooking[2]] = nil
-            end
-
-            codeBox.Text = hooking[3]
-
-            hooking[1] = false
-            hooking[2] = nil
-            hooking[3] = nil
-        end
-    end)
-
-    addButton("Hook args [Name]", function(button)
-        if hooking[1] and hooking[1] ~= button.Name then return end
-
-        if not hooking[1] and selection[1] then
-            hooking[1] = button.Name
-            hooking[2] = selection[1]
-            hooking[3] = codeBox.Text
-
-            button.Contents.Label.Text = "HOOK"
-            codeBox.Text = "return " .. shared.ToString.ToString(selection[2], -1)
-        elseif hooking[1] then
-            button.Contents.Label.Text = button.Name
-
-            local su, func = pcall(loadstring, codeBox.Text)
-            if su then
-                local s, hookedResult = pcall(func)
-                if typeof(hookedResult) == "table" then
-                    hookArgs[hooking[2].Name] = hookedResult
-                else
-                    hookArgs[hooking[2].Name] = nil
-                end
-            else
-                hookArgs[hooking[2].Name] = nil
-            end
-
-            codeBox.Text = hooking[3]
-
-            hooking[1] = false
-            hooking[2] = nil
-            hooking[3] = nil
-        end
-    end)
-
-    addButton("return nil = unhook", pcall)
+return function()
+    -- Consolidated into unified Network & Event Inspector (Instance11)
 end
     end;
 
@@ -12039,396 +11559,310 @@ end
 
     modules[objects["Instance13"]] = function()
         local script = objects["Instance13"];
-return function(shared, page)
-    if not getfenv().request then
-        page.Contents.Visible = false
-        page.Unavailable.Visible = true
-        page.Parent.Parent.Buttons.Holder.List[page.Name].Visible = false
-        return
-    end
-
-    local cons = shared.Connections
-    local hooks = shared.HookFunction -- custom safe hooks
-    local settings = shared.Settings
-
-    local logExample = page.Contents.Logs.Log
-    logExample.Visible = false
-
-    local methodColors = {
-        ["GET"] = Color3.fromRGB(85, 255, 127),
-        ["POST"] = Color3.fromRGB(85, 255, 255),
-        ["PUT"] = Color3.fromRGB(200, 200, 200),
-        ["DELETE"] = Color3.fromRGB(255, 0, 0),
-        ["HEADERS"] = Color3.fromRGB(255, 170, 127),
-        ["TRACE"] = Color3.fromRGB(255, 0, 127),
-        ["OPTIONS"] = Color3.fromRGB(100, 100, 100),
-        ["PATCH"] = Color3.fromRGB(170, 170, 0),
-        ["HEAD"] = Color3.fromRGB(85, 85, 127),
-        ["Unknown"] = Color3.fromRGB(85, 0, 255),
-    }
-
-    local function surl(url)
-        local s1 = url:split("://")
-        local protocol = s1[1]
-        local page = (s1[2] or "unknown"):split("/")[1]:split(".")
-        local shortUrl = ""
-
-        if #page > 1 then
-            shortUrl = page[#page - 1] .. "." .. page[#page]
-        else
-            shortUrl = page[1] or "unknown"
-        end
-
-        return protocol, shortUrl
-    end
-
-    local order = ((2 ^ 31) - 1)
-    local selection = shared:AddObject({ })
-    local ignore = shared:AddObject({ })
-    local logSpeed = shared:AddObject({ })
-    local logs = shared:AddObject({ })
-    local limit = 4
-    local paused = false
-
-    local codeBox = shared.CodeBox(page.Contents.TextBox, shared.UseEnv)
-    codeBox.Text = "Welcome to Keta-m1n3r - HTTP Spy!\n-- Waiting for HTTP requests --"
-
-    local function addLog(realUrl, method, func, headers, body, result)
-        if paused then return end
-        realUrl = realUrl:gsub("\\", "/")
-
-        local success, protocol, url = pcall(surl, realUrl)
-        if not success then
-            protocol = "unknown"
-            url = realUrl
-        end
-
-        if ignore[url] or settings.Ignore_spammy_logs and (tonumber(logSpeed[url]) or 0) > limit then return end
-        logSpeed[url] = (tonumber(logSpeed[url]) or 0) + 1
-
-        local log = shared:AddButton(logExample:Clone())
-        log.Parent = page.Contents.Logs
-        log.Visible = true
-
-        table.insert(logs, 1, log)
-        while #logs > math.max(settings.Maximum_log_amount * 5, 1) do
-            local log = table.remove(logs, #logs)
-            log:Destroy()
-        end
-
-        local shortUrl = url
-        if #shortUrl > 13 then
-            shortUrl = shortUrl:sub(1, 11) .. "..."
-        end
-
-        log.Contents.Label.Text = shortUrl
-        log.LayoutOrder = order
-        log.Contents.Frame.BackgroundColor3 = methodColors[method] or methodColors.Unknown
-        log.Contents.Type.BackgroundColor3 = protocol == "http" and Color3.fromRGB(255, 85, 127) or protocol ~= "https" and Color3.fromRGB(85, 85, 255) or Color3.new()
-        if protocol ~= "https" then
-            log.Contents.Type.Visible = true
-        end
-
-        log.MouseButton1Click:Connect(function()
-            for _, log in logs do
-                if log and log.Parent then
-                    log.Contents.Selection.BackgroundTransparency = 1
-                end
-            end
-
-            log.Contents.Selection.BackgroundTransparency = 0.9
-
-            selection[1] = realUrl
-            selection[2] = url
-            selection[3] = protocol
-            selection[4] = func
-            selection[5] = method
-            selection[6] = headers
-            selection[7] = body
-            selection[8] = result
-
-            local s = url:split("/")
-
-            codeBox.Text = "Method: " .. (method or "Unknown") .. "\nProtocol: " .. (protocol or "Unknown") .. "\nUrl: \"" .. s[1] .. "\"\n" .. (s[2] and "Path: \"" .. table.concat(s, "/", 2) .. "\"\n" or "") .. "Function: " .. func .. "\n\n-- Click buttons under to get more info --"
-        end)
-
-        order -= 1
-    end
-
-    local alive = true
-    cons[#cons + 1] = shared.OnCloseEvent.Event:Connect(function()
-        alive = false
-    end)
-
-    task.spawn(function()
-        while alive and task.wait(5) do
-            for i in logSpeed do
-                logSpeed[i] = 0
-            end
-        end
-    end)
-
-    local hooksAvailable = type(getfenv().hookmetamethod) == "function"
-        and type(getfenv().hookfunction) == "function"
-        and type(getfenv().getnamecallmethod) == "function"
-
-    local http = game:GetService("HttpService")
-
-    local genv = (getfenv().getgenv or getfenv)()
-    if hooksAvailable then
-        task.spawn(function()
-            if genv.request then
-                hooks.HookFunction(genv.request, function(old, options)
-                    local result = shared:AddObject({ })
-                    task.spawn(addLog, options.Url, options.Method or "GET", "request", options.Headers, options.Body, result)
-
-                    result[1] = old(options)
-                    return result[1]
-                end)
-            end
-
-            local getnamecall = getfenv().getnamecallmethod
-
-            hooks.HookMetaMethod("__namecall", function(old, self, ...)
-                if typeof(self) ~= "Instance" then
-                    return old(self, ...)
-                end
-
-                local method = getnamecall()
-                method = method:sub(1, 1):upper() .. method:sub(2)
-
-                if self == game and (method == "HttpGet" or method == "HttpGetAsync") then -- I've planned to add support for RequestInternal and requests from HttpService, but nah
-                    local result = shared:AddObject({ })
-                    task.spawn(addLog, select(1, ...), "GET", "game:HttpGet", select(3, ...), nil, result)
-
-                    result[1] = old(self, ...)
-                    return result[1]
-                elseif self == game and (method == "HttpPost" or method == "HttpPostAsync") then
-                    local result = shared:AddObject({ })
-                    task.spawn(addLog, select(1, ...), "POST", "game:HttpPost", select(5, ...), select(2, ...), result)
-
-                    result[1] = old(self, ...)
-                    return result[1]
-                end
-
-                return old(self, ...)
-            end)
-        end)
-    else
-        local originalReq = genv.request
-        if originalReq then
-            genv.request = function(options)
-                local result = shared:AddObject({ })
-                task.spawn(addLog, options.Url, options.Method or "GET", "request", options.Headers, options.Body, result)
-
-                result[1] = originalReq(options)
-                return result[1]
-            end
-
-            shared.OnCloseEvent.Event:Connect(function()
-                genv.request = originalReq
-            end)
-        end
-    end
-
-    local button = page.Contents.Buttons.Button
-    button.Visible = false
-
-    local function addButton(text, callback)
-        local button = button:Clone()
-        button.Parent = page.Contents.Buttons
-        button.Visible = true
-        button.Name = text
-
-        if typeof(text) == "string" and text ~= "" then
-            shared:AddButton(button)
-
-            button.Separator:Destroy()
-            button.Contents.Label.Text = text
-            cons[#cons + 1] = button.MouseButton1Click:Connect(function()
-                callback(button)
-            end)
-        else
-            button.Contents:Destroy()
-            button.Separator.Visible = true
-        end
-
-        return button
-    end
-
-    local clipboard = shared.Clipboard
-    addButton("Copy text to clipboard", function(btn)
-        clipboard(codeBox.Text)
-        shared:FlashButton(btn, "Copied!")
-    end)
-
-    addButton("Copy url to clipboard", function(btn)
-        if selection[1] then
-            clipboard(selection[1])
-            shared:FlashButton(btn, "Copied!")
-        end
-    end)
-
-    addButton("Clear logs", function()
-        for _, log in logs do
-            log:Destroy()
-        end
-
-        table.clear(logs)
-    end)
-
-    addButton("Pause logging", function(btn)
-        paused = not paused
-        btn.Contents.Label.Text = paused and "Resume logging" or "Pause logging"
-    end)
-
-    addButton("Replay request", function(btn)
-        if not selection[1] or not genv.request then return end
-        shared:FlashButton(btn, "Sent!")
-        task.spawn(function()
-            local ok, res = pcall(genv.request, {
-                Url = selection[1],
-                Method = selection[5] or "GET",
-                Headers = selection[6],
-                Body = selection[7]
-            })
-            if ok and res ~= nil then
-                selection[8] = { res }
-            end
-        end)
-    end)
-
-    addButton("Get request headers", function()
-        if selection[6] then
-            codeBox.Text = shared.ToString.ToString(selection[6])
-        end
-    end)
-    addButton("Get request body", function()
-        if selection[7] then
-            codeBox.Text = shared.ToString.ToString(selection[7])
-        end
-    end)
-    addButton("Get request result", function()
-        if selection[8] and selection[8][1] then
-            codeBox.Text = typeof(selection[8][1]) ~= "string" and shared.ToString.ToString(selection[8][1]) or selection[8][1]
-        end
-    end)
-    addButton("Get body as lua table", function()
-        if selection[7] then
-            local ok, decoded = pcall(http.JSONDecode, http, selection[7])
-            codeBox.Text = ok and shared.ToString.ToString(decoded) or "-- Failed to decode body as JSON"
-        end
-    end)
-
-    addButton("Generate code", function()
-        if not selection[1] then return end
-        codeBox.Text = "local result = request({ -- " .. tostring(selection[4] or "request") .. "\n\t[\"Url\"] = \"" .. tostring(selection[1]) .. "\",\n\t[\"Method\"] = \"" .. tostring(selection[5] or "GET") .. "\",\n\t[\"Headers\"] = " .. shared.ToString.ToString(selection[6], 1) .. ",\n\t[\"Body\"] = " .. shared.ToString.ToString(selection[7], 1) .. "\n})"
-    end)
+return function()
+    -- Consolidated into unified Network & Event Inspector (Instance11)
 end
     end;
 
     modules[objects["Instance11"]] = function()
         local script = objects["Instance11"];
 return function(shared, page)
+    local ui = page:FindFirstAncestorOfClass("ScreenGui")
     local cons = shared.Connections
-    local hooks = shared.HookFunction -- custom safe hooks
+    local hooks = shared.HookFunction
     local settings = shared.Settings
+    local clipboard = shared.Clipboard
+    local httpService = game:GetService("HttpService")
+    local runService = game:GetService("RunService")
+    local tweenService = game:GetService("TweenService")
 
-    local codeBox = shared.CodeBox(page.Contents.To.TextBox, shared.UseEnv)
-    codeBox.Text = "Welcome to Keta-m1n3r - Remote Spy!\n-- Waiting for Remotes --"
-
-    local logExample = page.Contents.To.Logs.Log
-    logExample.Parent = page
-    logExample.Visible = false
-
-    page.Contents.From.Logs.Log:Destroy()
-
+    local genv = (getfenv().getgenv or getfenv)()
     local hooksAvailable = type(getfenv().hookmetamethod) == "function"
         and type(getfenv().hookfunction) == "function"
         and type(getfenv().getnamecallmethod) == "function"
+    local httpAvailable = type(genv.request) == "function" or hooksAvailable
 
-    if not hooksAvailable then
-        codeBox.Text = "Welcome to Keta-m1n3r - Remote Spy!\n-- Waiting for Remotes --\n\n--[[\n    Why Outgoing mode is unavailable?\n\n    -- -- -- -- --\n\n    Your executor is missing one or more of these functions:\n    hookmetamethod, hookfunction, getnamecallmethod\n]]--"
+    local palette = {
+        bg = Color3.fromRGB(13, 12, 19),
+        panel = Color3.fromRGB(17, 15, 25),
+        surface = Color3.fromRGB(26, 22, 38),
+        surfaceHover = Color3.fromRGB(34, 29, 49),
+        border = Color3.fromRGB(58, 46, 78),
+        divider = Color3.fromRGB(48, 38, 66),
+        accent = Color3.fromRGB(216, 132, 242),
+        text = Color3.fromRGB(224, 198, 242),
+        muted = Color3.fromRGB(168, 138, 192),
+        green = Color3.fromRGB(82, 224, 155),
+        amber = Color3.fromRGB(245, 184, 65),
+        orange = Color3.fromRGB(255, 125, 65),
+        cyan = Color3.fromRGB(85, 215, 255),
+        purple = Color3.fromRGB(175, 110, 255),
+        danger = Color3.fromRGB(224, 82, 112)
+    }
+
+    local methodColors = {
+        GET = palette.green,
+        POST = palette.cyan,
+        PUT = Color3.fromRGB(190, 195, 215),
+        DELETE = palette.danger,
+        PATCH = palette.amber,
+        HEAD = Color3.fromRGB(135, 145, 210),
+        OPTIONS = Color3.fromRGB(135, 135, 155),
+        TRACE = Color3.fromRGB(235, 95, 165),
+        HEADERS = palette.orange
+    }
+
+    -- Clear legacy RSpy instances so we can mount a clean, minimal unified DevTools UI
+    page:ClearAllChildren()
+    page.BackgroundTransparency = 1
+    page.ClipsDescendants = true
+
+    -- Helper UI builders
+    local fontRegular = Font.new("rbxasset://fonts/families/Ubuntu.json", Enum.FontWeight.Regular, Enum.FontStyle.Normal, false)
+    local fontMedium = Font.new("rbxasset://fonts/families/Ubuntu.json", Enum.FontWeight.Medium, Enum.FontStyle.Normal, false)
+    local fontBold = Font.new("rbxasset://fonts/families/Ubuntu.json", Enum.FontWeight.Bold, Enum.FontStyle.Normal, false)
+
+    local function addCorner(parent, radius)
+        local c = Instance.new("UICorner")
+        c.CornerRadius = radius or UDim.new(0, 6)
+        c.Parent = parent
+        return c
     end
 
-    local ptype = hooksAvailable -- true
-    local function update()
-        page.Contents.From.Visible = not ptype
-        page.Contents.To.Visible = ptype
-        page.Buttons.From.BackgroundTransparency = ptype and 1 or 0.95
-        page.Buttons.To.BackgroundTransparency = ptype and 0.95 or 1
-        codeBox.Parent = page.Contents[ptype and "To" or "From"]
+    local function addStroke(parent, color, transparency)
+        local s = Instance.new("UIStroke")
+        s.ApplyStrokeMode = Enum.ApplyStrokeMode.Border
+        s.Color = color or palette.border
+        s.Thickness = 1
+        s.Transparency = transparency ~= nil and transparency or 0.35
+        s.Parent = parent
+        return s
     end
 
-    update()
+    local function addPadding(parent, top, bottom, left, right)
+        local p = Instance.new("UIPadding")
+        p.PaddingTop = UDim.new(0, top or 0)
+        p.PaddingBottom = UDim.new(0, bottom or top or 0)
+        p.PaddingLeft = UDim.new(0, left or 0)
+        p.PaddingRight = UDim.new(0, right or left or 0)
+        p.Parent = parent
+        return p
+    end
 
-    local logStack = shared:AddObject({ })
-    local logs = shared:AddObject({
-        From = shared:AddObject({ }),
-        To = shared:AddObject({ })
+    local function makePillButton(parent, text, bgColor, bgTrans, textColor)
+        local btn = Instance.new("TextButton")
+        btn.Parent = parent
+        btn.AutoButtonColor = false
+        btn.BorderSizePixel = 0
+        btn.BackgroundColor3 = bgColor or palette.surface
+        btn.BackgroundTransparency = bgTrans ~= nil and bgTrans or 0.15
+        btn.Text = text or ""
+        btn.TextColor3 = textColor or palette.text
+        btn.TextSize = 12
+        btn.FontFace = fontMedium
+        btn.ClipsDescendants = true
+        addCorner(btn, UDim.new(0, 5))
+        addStroke(btn, palette.border, 0.45)
+
+        local quick = TweenInfo.new(0.12, Enum.EasingStyle.Quad, Enum.EasingDirection.Out)
+        local baseTrans = btn.BackgroundTransparency
+        cons[#cons + 1] = btn.MouseEnter:Connect(function()
+            tweenService:Create(btn, quick, { BackgroundTransparency = math.max(0, (btn:GetAttribute("_BaseTrans") or baseTrans) - 0.12) }):Play()
+        end)
+        cons[#cons + 1] = btn.MouseLeave:Connect(function()
+            tweenService:Create(btn, quick, { BackgroundTransparency = btn:GetAttribute("_BaseTrans") or baseTrans }):Play()
+        end)
+
+        return btn
+    end
+
+    local function setButtonStyle(btn, bgColor, bgTrans, textColor, strokeColor)
+        btn.BackgroundColor3 = bgColor
+        btn.BackgroundTransparency = bgTrans
+        btn:SetAttribute("_BaseTrans", bgTrans)
+        if textColor then
+            btn.TextColor3 = textColor
+        end
+        local stroke = btn:FindFirstChildOfClass("UIStroke")
+        if stroke and strokeColor then
+            stroke.Color = strokeColor
+        end
+    end
+
+    -- =========================================================
+    -- STATE
+    -- =========================================================
+    local activeTab = "remotes" -- "remotes" | "events" | "http"
+    local remoteDirFilter = "all" -- "all" | "out" | "in"
+    local activeSubTab = "edit" -- "edit" | "response" | "code" | "rules"
+    local responseRawMode = false
+    local paused = false
+    local interceptGlobal = false
+    local repeatCounts = { 1, 5, 10 }
+    local repeatIdx = 1
+    local alive = true
+    local replayingDepth = 0
+    local nextEntryId = 0
+    local layoutOrder = (2 ^ 30)
+
+    local entriesByTab = shared:AddObject({
+        remotes = shared:AddObject({ }),
+        events = shared:AddObject({ }),
+        http = shared:AddObject({ })
+    })
+    local selectedEntry = nil
+    local pendingQueue = shared:AddObject({ })
+    local heldIntercepts = shared:AddObject({ }) -- { [entry] = interceptRecord }
+
+    -- Rules
+    local rules = shared:AddObject({
+        block = shared:AddObject({ }),     -- [objOrKey] = { label, kind, target }
+        ignore = shared:AddObject({ }),    -- [objOrKey] = { label, kind, target }
+        hookArgs = shared:AddObject({ }),  -- [objOrKey] = { label, kind, target, payload, count }
+        intercept = shared:AddObject({ })  -- [objOrKey] = { label, kind, target }
     })
 
-    local function append(list, ...)
-        for i = 1, select("#", ...) do
-            list[i] = select(i, ...) or false
-        end
-    end
-
-    local stack = shared:AddObject({ })
-    local function pop()
-        table.clear(stack)
-
-        for i = 1, 6 do
-            table.insert(stack, logStack[1])
-            table.remove(logStack, 1)
-        end
-
-        return unpack(stack)
-    end
-
-    local order = ((2 ^ 31) - 1)
-    local selection = shared:AddObject({ })
-    local ignore = shared:AddObject({ })
-    local block = shared:AddObject({ })
-    local hookArgs = shared:AddObject({ })
     local logSpeed = shared:AddObject({ })
-    local limit = 4
-    local paused = false
+    local spamLimit = 6
 
-    local function appendLog() -- never call that function inside the hooked function, because it will lack capabilities and cause an error
-        if #logStack == 0 then return end
+    -- =========================================================
+    -- HELPERS
+    -- =========================================================
+    local function packArgs(...)
+        local n = select("#", ...)
+        local t = shared:AddObject({ })
+        for i = 1, n do
+            t[i] = select(i, ...)
+        end
+        return t, n
+    end
 
-        local success, name, event, from, args, caller, got = pcall(pop)
-        if paused or not success or ignore[event.Name] or ignore[event] or settings.Ignore_spammy_logs and ((tonumber(logSpeed[event]) or 0) > limit or (tonumber(logSpeed[event.Name]) or 0) > limit) then return end
-        local n = event.Name
+    local function getMaxIndex(tbl, fallbackCount)
+        local maxIdx = fallbackCount or 0
+        if typeof(tbl) == "table" then
+            for k in tbl do
+                if typeof(k) == "number" and k > maxIdx and k == math.floor(k) then
+                    maxIdx = k
+                end
+            end
+        end
+        return maxIdx
+    end
 
-        logSpeed[event] = (tonumber(logSpeed[event]) or 0) + 1
-        logSpeed[n] = (tonumber(logSpeed[n]) or 0) + 1
+    local function parseUrl(rawUrl)
+        local cleaned = tostring(rawUrl or ""):gsub("\\", "/")
+        local parts = cleaned:split("://")
+        local protocol = #parts > 1 and parts[1] or "https"
+        local rest = #parts > 1 and parts[2] or cleaned
+        local slashIdx = rest:find("/", 1, true)
+        local host = slashIdx and rest:sub(1, slashIdx - 1) or rest
+        local path = slashIdx and rest:sub(slashIdx) or "/"
+        local hostSegs = host:split(".")
+        local shortHost = #hostSegs >= 2 and (hostSegs[#hostSegs - 1] .. "." .. hostSegs[#hostSegs]) or (host ~= "" and host or "unknown")
+        return protocol, host, shortHost, path
+    end
 
-        local log = shared:AddButton(logExample:Clone())
-        local s = from and "From" or "To"
+    local function truncate(str, maxLen)
+        str = tostring(str or "")
+        if #str > maxLen then
+            return str:sub(1, math.max(1, maxLen - 2)) .. ".."
+        end
+        return str
+    end
 
-        table.insert(logs[s], 1, log)
-        while #logs[s] > math.max(settings.Maximum_log_amount * 5, 1) do
-            local log = table.remove(logs[s], #logs[s])
-            log:Destroy()
+    local function getRuleMatch(ruleMap, obj, nameKey)
+        if obj ~= nil and ruleMap[obj] then
+            return ruleMap[obj]
+        end
+        if nameKey ~= nil and ruleMap[nameKey] then
+            return ruleMap[nameKey]
+        end
+        return nil
+    end
+
+    local function isTargetBlocked(obj, nameKey)
+        return getRuleMatch(rules.block, obj, nameKey) ~= nil
+    end
+
+    local function isTargetIgnored(obj, nameKey)
+        return getRuleMatch(rules.ignore, obj, nameKey) ~= nil
+    end
+
+    local function isTargetIntercepted(obj, nameKey)
+        return interceptGlobal or getRuleMatch(rules.intercept, obj, nameKey) ~= nil
+    end
+
+    local function getTargetHook(obj, nameKey)
+        return getRuleMatch(rules.hookArgs, obj, nameKey)
+    end
+
+    local function buildStandaloneCode(entry, overridePayload)
+        if entry.tab == "http" then
+            local opts = overridePayload or {
+                Url = entry.url,
+                Method = entry.method or "GET",
+                Headers = entry.headers,
+                Body = entry.body
+            }
+            local lines = {
+                "-- HTTP Request (" .. tostring(entry.funcName or "request") .. ")",
+                "local response = request({",
+                "\tUrl = " .. shared.ToString.ToString(opts.Url or entry.url) .. ",",
+                "\tMethod = " .. shared.ToString.ToString(opts.Method or "GET") .. ","
+            }
+            if opts.Headers ~= nil then
+                lines[#lines + 1] = "\tHeaders = " .. shared.ToString.ToString(opts.Headers, 1) .. ","
+            end
+            if opts.Body ~= nil then
+                lines[#lines + 1] = "\tBody = " .. shared.ToString.ToString(opts.Body, 1) .. ","
+            end
+            lines[#lines + 1] = "})"
+            lines[#lines + 1] = "print(response.StatusCode, response.Body)"
+            return table.concat(lines, "\n")
         end
 
-        local sArgs = "-- Failed to convert arguments to string (somehow)"
-        local path = shared.ToString.ToString(event)
+        local inst = entry.target
+        local args = overridePayload or entry.args or { }
+        local path = shared.ToString.ToString(inst)
+        local sArgs
 
-        if not settings.Create_arguments_as_variable then
-            if not from then
-                sArgs = "-- " .. event.ClassName .. "\n\n" .. (event:IsA("RemoteFunction") and "local result = " .. path .. ":InvokeServer" or path .. ":FireServer") .. shared.ToString.CreateArguments(args)
+        if entry.tab == "remotes" then
+            if not settings.Create_arguments_as_variable then
+                if entry.direction == "out" then
+                    sArgs = "-- " .. inst.ClassName .. " (Client -> Server)\n\n"
+                        .. (inst:IsA("RemoteFunction") and ("local result = " .. path .. ":InvokeServer") or (path .. ":FireServer"))
+                        .. shared.ToString.CreateArguments(args)
+                else
+                    local createdArgs = shared.ToString.CreateArguments(args)
+                    sArgs = "-- " .. inst.ClassName .. " (Server -> Client)\n\n"
+                        .. (inst:IsA("RemoteFunction")
+                            and ("local result = getcallbackvalue(" .. path .. ", \"OnClientInvoke\")" .. createdArgs)
+                            or ("firesignal(" .. path .. ".OnClientEvent, " .. (createdArgs ~= "()" and createdArgs:sub(2) or "nil)")))
+                end
             else
-                local createdArgs = shared.ToString.CreateArguments(args)
-                sArgs = "-- " .. event.ClassName .. "\n\n" .. (event:IsA("RemoteFunction") and "getcallbackvalue(" .. path .. ", \"OnClientInvoke\")" .. shared.ToString.CreateArguments(args) or "firesignal(" .. path .. ".OnClientEvent, "  .. (createdArgs ~= "()" and createdArgs:sub(2) or "nil)"))
+                if entry.direction == "out" then
+                    sArgs = "-- " .. inst.ClassName .. " (Client -> Server)\n\nlocal args = "
+                        .. shared.ToString.ToString(args, -1) .. "\n\n"
+                        .. (inst:IsA("RemoteFunction") and ("local result = " .. path .. ":InvokeServer") or (path .. ":FireServer"))
+                        .. "(unpack(args))"
+                else
+                    sArgs = "-- " .. inst.ClassName .. " (Server -> Client)\n\nlocal args = "
+                        .. shared.ToString.ToString(args, -1) .. "\n\n"
+                        .. (inst:IsA("RemoteFunction")
+                            and ("local result = getcallbackvalue(" .. path .. ", \"OnClientInvoke\")(unpack(args))")
+                            or ("firesignal(" .. path .. ".OnClientEvent, unpack(args))"))
+                end
             end
         else
-            if not from then
-                sArgs = "-- " .. event.ClassName .. "\n\nlocal args = " .. shared.ToString.ToString(args, -1) .. "\n\n" .. (event:IsA("RemoteFunction") and "local result = " .. path .. ":InvokeServer" or path .. ":FireServer") .. "(unpack(args))"
+            if not settings.Create_arguments_as_variable then
+                sArgs = "-- " .. inst.ClassName .. "\n\n"
+                    .. (inst:IsA("BindableFunction") and ("local result = " .. path .. ":Invoke") or (path .. ":Fire"))
+                    .. shared.ToString.CreateArguments(args)
             else
-                sArgs = "-- " .. event.ClassName .. "\n\nlocal args = " .. shared.ToString.ToString(args, -1) .. "\n\n" .. (event:IsA("RemoteFunction") and "getcallbackvalue(" .. path .. ", \"OnClientInvoke\")(unpack(args))" or "firesignal(" .. path .. ".OnClientEvent, unpack(args))")
+                sArgs = "-- " .. inst.ClassName .. "\n\nlocal args = "
+                    .. shared.ToString.ToString(args, -1) .. "\n\n"
+                    .. (inst:IsA("BindableFunction") and ("local result = " .. path .. ":Invoke") or (path .. ":Fire"))
+                    .. "(unpack(args))"
             end
         end
 
@@ -12436,239 +11870,2019 @@ return function(shared, page)
         if changes >= 2 then
             local split = eArgs:split("\n")
             table.insert(split, 3, "local http = game:GetService(\"HttpService\")")
-
             sArgs = table.concat(split, "\n")
         end
 
         if settings.Create_event_as_variable then
             local split = sArgs:gsub(shared.ToString.EscapePattern(path), "object"):split("\n")
             table.insert(split, 3, "local object = " .. path)
-
             sArgs = table.concat(split, "\n")
         end
 
-        log.Parent = page.Contents[s].Logs
-        log.Visible = true
-        log.LayoutOrder = order
-        log.Contents.Frame.BackgroundColor3 = event:IsA("RemoteFunction") and Color3.fromRGB(170, 85, 255) or event:IsA("UnreliableRemoteEvent") and Color3.fromRGB(255, 85, 0) or Color3.fromRGB(255, 170, 0)
-        log.Contents.Label.Text = name
-        log.Contents.Label.TextColor3 = Color3.new(1, 1, 1):Lerp(Color3.new(0.8, 0, 0), ((block[event] or block[event.Name]) and (not from or event:IsA("RemoteFunction"))) and 0.2 or 0):Lerp(Color3.new(0, 0.8, 0.4), (hookArgs[event] or hookArgs[event.Name]) and 0.2 or 0)
-        log.MouseButton1Click:Connect(function()
-            for _, log in logs[s] do
-                if log and log.Parent then
-                    log.Contents.Selection.BackgroundTransparency = 1
-                end
+        return sArgs
+    end
+
+    local function buildEditablePayload(entry)
+        if entry.tab == "http" then
+            local spec = {
+                Url = entry.url,
+                Method = entry.method or "GET",
+                Headers = entry.headers or { },
+                Body = entry.body
+            }
+            return "-- Edit HTTP request fields below, then click [Send / Replay]\nreturn " .. shared.ToString.ToString(spec, 0)
+        end
+
+        local targetPath = entry.target and shared.ToString.ToString(entry.target) or "unknown"
+        local methodName = entry.method or "FireServer"
+        return "-- Target: " .. targetPath .. " :" .. methodName .. "\n-- Edit arguments table below, then click [Send / Replay]\nreturn " .. shared.ToString.ToString(entry.args or { }, -1)
+    end
+
+    local function formatResponseData(entry, rawMode)
+        if not entry then
+            return "-- Select a captured request to inspect its response."
+        end
+
+        local resp = entry.latestReplay or entry.response
+        if not resp then
+            if entry.expectsResponse then
+                return "-- Waiting for response..."
             end
+            return "-- One-way event (" .. tostring(entry.method or "FireServer") .. ") does not return a server response.\n-- Tip: Use [Send / Replay] to test modified arguments or inspect incoming Remotes on the Remotes tab."
+        end
 
-            log.Contents.Selection.BackgroundTransparency = 0.9
+        if resp.err then
+            return "-- Execution Error\n-- " .. tostring(resp.err)
+        end
 
-            selection[1] = event
-            selection[2] = from
-            selection[3] = args
-            selection[4] = got
-            selection[5] = caller
-
-            codeBox.Text = sArgs
-        end)
-
-        order -= 1
-
-        if event:IsA("RemoteFunction") then
-            while log.Parent and got and not got[1] do task.wait() end
-            if got and got[1] then
-                sArgs ..= "\n-- Got:\n--[[" .. shared.ToString.ToString(got[1]) .. "]]--"
-                if selection[1] == event and selection[4] == got then
-                    codeBox.Text = sArgs
+        if entry.tab == "http" then
+            local data = resp.data
+            if typeof(data) == "table" then
+                if rawMode then
+                    local body = data.Body
+                    if typeof(body) == "string" then
+                        local okJson, decoded = pcall(httpService.JSONDecode, httpService, body)
+                        if okJson and typeof(decoded) == "table" then
+                            return "-- Decoded JSON Body (HTTP " .. tostring(data.StatusCode or "?") .. ")\n" .. shared.ToString.ToString(decoded, 0)
+                        end
+                        return body
+                    end
+                    return tostring(body)
                 end
+                return "-- HTTP Response (" .. tostring(data.StatusCode or "?") .. " " .. tostring(data.StatusMessage or "") .. ")\n" .. shared.ToString.ToString(data, 0)
+            else
+                return tostring(data)
             end
+        end
+
+        local values = resp.values
+        if not values or resp.count == 0 then
+            return "-- Returned: nil (0 values)"
+        end
+
+        if resp.count == 1 then
+            return "-- Returned 1 value:\n" .. shared.ToString.ToString(values[1], 0)
+        end
+
+        return "-- Returned " .. tostring(resp.count) .. " values:\n" .. shared.ToString.ToString(values, 0)
+    end
+
+    -- =========================================================
+    -- UI LAYOUT
+    -- =========================================================
+
+    -- 1. Top Bar (Tabs + Global Actions)
+    local topBar = Instance.new("Frame")
+    topBar.Name = "TopBar"
+    topBar.Parent = page
+    topBar.Position = UDim2.new(0.012, 0, 0.014, 0)
+    topBar.Size = UDim2.new(0.976, 0, 0.088, 0)
+    topBar.BackgroundColor3 = palette.panel
+    topBar.BackgroundTransparency = 0.1
+    topBar.BorderSizePixel = 0
+    addCorner(topBar, UDim.new(0, 7))
+    addStroke(topBar, palette.border, 0.35)
+
+    local tabGroup = Instance.new("Frame")
+    tabGroup.Name = "TabGroup"
+    tabGroup.Parent = topBar
+    tabGroup.Position = UDim2.new(0, 6, 0.14, 0)
+    tabGroup.Size = UDim2.new(0.46, 0, 0.72, 0)
+    tabGroup.BackgroundTransparency = 1
+
+    local tabLayout = Instance.new("UIListLayout")
+    tabLayout.FillDirection = Enum.FillDirection.Horizontal
+    tabLayout.VerticalAlignment = Enum.VerticalAlignment.Center
+    tabLayout.Padding = UDim.new(0, 5)
+    tabLayout.SortOrder = Enum.SortOrder.LayoutOrder
+    tabLayout.Parent = tabGroup
+
+    local tabButtons = { }
+    local tabDefs = {
+        { id = "remotes", label = "Remotes", order = 1 },
+        { id = "events", label = "Events", order = 2 },
+        { id = "http", label = "HTTP", order = 3 }
+    }
+
+    for _, def in tabDefs do
+        local tb = makePillButton(tabGroup, def.label .. " (0)", palette.surface, 0.55, palette.muted)
+        tb.Name = "Tab_" .. def.id
+        tb.Size = UDim2.new(0.31, 0, 1, 0)
+        tb.LayoutOrder = def.order
+        tb.FontFace = fontBold
+        tb.TextScaled = false
+        tb.TextSize = 12
+        tabButtons[def.id] = { btn = tb, label = def.label }
+    end
+
+    -- Global controls on right of TopBar
+    local ctrlGroup = Instance.new("Frame")
+    ctrlGroup.Name = "Controls"
+    ctrlGroup.Parent = topBar
+    ctrlGroup.AnchorPoint = Vector2.new(1, 0.5)
+    ctrlGroup.Position = UDim2.new(1, -6, 0.5, 0)
+    ctrlGroup.Size = UDim2.new(0.51, 0, 0.72, 0)
+    ctrlGroup.BackgroundTransparency = 1
+
+    local ctrlLayout = Instance.new("UIListLayout")
+    ctrlLayout.FillDirection = Enum.FillDirection.Horizontal
+    ctrlLayout.HorizontalAlignment = Enum.HorizontalAlignment.Right
+    ctrlLayout.VerticalAlignment = Enum.VerticalAlignment.Center
+    ctrlLayout.Padding = UDim.new(0, 5)
+    ctrlLayout.SortOrder = Enum.SortOrder.LayoutOrder
+    ctrlLayout.Parent = ctrlGroup
+
+    local recordBtn = makePillButton(ctrlGroup, "● Rec", palette.surface, 0.15, palette.green)
+    recordBtn.Size = UDim2.new(0.22, 0, 1, 0)
+    recordBtn.LayoutOrder = 1
+
+    local interceptBtn = makePillButton(ctrlGroup, "Intercept: Off", palette.surface, 0.25, palette.muted)
+    interceptBtn.Size = UDim2.new(0.34, 0, 1, 0)
+    interceptBtn.LayoutOrder = 2
+
+    local clearBtn = makePillButton(ctrlGroup, "Clear", palette.surface, 0.25, palette.text)
+    clearBtn.Size = UDim2.new(0.18, 0, 1, 0)
+    clearBtn.LayoutOrder = 3
+
+    local resetBtn = makePillButton(ctrlGroup, "Reset Rules", palette.surface, 0.25, palette.muted)
+    resetBtn.Size = UDim2.new(0.23, 0, 1, 0)
+    resetBtn.LayoutOrder = 4
+
+    -- 2. Main Split Workspace
+    local workspaceFrame = Instance.new("Frame")
+    workspaceFrame.Name = "Workspace"
+    workspaceFrame.Parent = page
+    workspaceFrame.Position = UDim2.new(0.012, 0, 0.114, 0)
+    workspaceFrame.Size = UDim2.new(0.976, 0, 0.872, 0)
+    workspaceFrame.BackgroundTransparency = 1
+
+    -- Left Pane: Capture Stream (~33%)
+    local leftPane = Instance.new("Frame")
+    leftPane.Name = "StreamPane"
+    leftPane.Parent = workspaceFrame
+    leftPane.Position = UDim2.new(0, 0, 0, 0)
+    leftPane.Size = UDim2.new(0.33, -4, 1, 0)
+    leftPane.BackgroundColor3 = palette.panel
+    leftPane.BackgroundTransparency = 0.12
+    leftPane.BorderSizePixel = 0
+    leftPane.ClipsDescendants = true
+    addCorner(leftPane, UDim.new(0, 7))
+    addStroke(leftPane, palette.border, 0.35)
+
+    -- Search box inside Left Pane
+    local searchFrame = Instance.new("Frame")
+    searchFrame.Name = "SearchFrame"
+    searchFrame.Parent = leftPane
+    searchFrame.Position = UDim2.new(0, 6, 0, 6)
+    searchFrame.Size = UDim2.new(1, -12, 0, 26)
+    searchFrame.BackgroundColor3 = palette.bg
+    searchFrame.BackgroundTransparency = 0.15
+    searchFrame.BorderSizePixel = 0
+    addCorner(searchFrame, UDim.new(0, 5))
+    addStroke(searchFrame, palette.border, 0.45)
+
+    local searchBox = Instance.new("TextBox")
+    searchBox.Name = "SearchBox"
+    searchBox.Parent = searchFrame
+    searchBox.Position = UDim2.new(0, 8, 0, 0)
+    searchBox.Size = UDim2.new(1, -16, 1, 0)
+    searchBox.BackgroundTransparency = 1
+    searchBox.Text = ""
+    searchBox.PlaceholderText = "Filter name, path, method..."
+    searchBox.PlaceholderColor3 = palette.muted
+    searchBox.TextColor3 = palette.text
+    searchBox.TextSize = 12
+    searchBox.TextXAlignment = Enum.TextXAlignment.Left
+    searchBox.ClearTextOnFocus = false
+    searchBox.FontFace = fontRegular
+
+    -- Direction Filter Row (shown for Remotes) + stream count
+    local filterRow = Instance.new("Frame")
+    filterRow.Name = "FilterRow"
+    filterRow.Parent = leftPane
+    filterRow.Position = UDim2.new(0, 6, 0, 36)
+    filterRow.Size = UDim2.new(1, -12, 0, 22)
+    filterRow.BackgroundTransparency = 1
+
+    local dirGroup = Instance.new("Frame")
+    dirGroup.Name = "DirGroup"
+    dirGroup.Parent = filterRow
+    dirGroup.Size = UDim2.new(0.62, 0, 1, 0)
+    dirGroup.BackgroundTransparency = 1
+
+    local dirLayout = Instance.new("UIListLayout")
+    dirLayout.FillDirection = Enum.FillDirection.Horizontal
+    dirLayout.Padding = UDim.new(0, 4)
+    dirLayout.SortOrder = Enum.SortOrder.LayoutOrder
+    dirLayout.Parent = dirGroup
+
+    local dirButtons = { }
+    for idx, pair in { { "all", "All" }, { "out", "Out" }, { "in", "In" } } do
+        local db = makePillButton(dirGroup, pair[2], palette.surface, 0.45, palette.muted)
+        db.Size = UDim2.new(0.31, 0, 1, 0)
+        db.TextSize = 11
+        db.LayoutOrder = idx
+        dirButtons[pair[1]] = db
+    end
+
+    local streamStats = Instance.new("TextLabel")
+    streamStats.Name = "StreamStats"
+    streamStats.Parent = filterRow
+    streamStats.AnchorPoint = Vector2.new(1, 0.5)
+    streamStats.Position = UDim2.new(1, 0, 0.5, 0)
+    streamStats.Size = UDim2.new(0.38, 0, 1, 0)
+    streamStats.BackgroundTransparency = 1
+    streamStats.Text = "0 logs"
+    streamStats.TextColor3 = palette.muted
+    streamStats.TextSize = 11
+    streamStats.TextXAlignment = Enum.TextXAlignment.Right
+    streamStats.FontFace = fontRegular
+
+    -- Scrolling Log Stream
+    local streamList = Instance.new("ScrollingFrame")
+    streamList.Name = "StreamList"
+    streamList.Parent = leftPane
+    streamList.Position = UDim2.new(0, 6, 0, 63)
+    streamList.Size = UDim2.new(1, -12, 1, -69)
+    streamList.BackgroundTransparency = 1
+    streamList.BorderSizePixel = 0
+    streamList.ScrollBarThickness = 3
+    streamList.ScrollBarImageColor3 = palette.border
+    streamList.CanvasSize = UDim2.new(0, 0, 0, 0)
+    streamList.AutomaticCanvasSize = Enum.AutomaticSize.Y
+
+    local streamLayout = Instance.new("UIListLayout")
+    streamLayout.Padding = UDim.new(0, 4)
+    streamLayout.SortOrder = Enum.SortOrder.LayoutOrder
+    streamLayout.Parent = streamList
+
+    local emptyStreamLabel = Instance.new("TextLabel")
+    emptyStreamLabel.Name = "EmptyLabel"
+    emptyStreamLabel.Parent = leftPane
+    emptyStreamLabel.Position = UDim2.new(0, 10, 0, 80)
+    emptyStreamLabel.Size = UDim2.new(1, -20, 0, 44)
+    emptyStreamLabel.BackgroundTransparency = 1
+    emptyStreamLabel.Text = "Listening for traffic...\nTrigger a remote, event, or request."
+    emptyStreamLabel.TextColor3 = palette.muted
+    emptyStreamLabel.TextSize = 12
+    emptyStreamLabel.TextWrapped = true
+    emptyStreamLabel.FontFace = fontRegular
+
+    -- Right Pane: Inspector & Edit/Resend Workbench (~67%)
+    local rightPane = Instance.new("Frame")
+    rightPane.Name = "InspectorPane"
+    rightPane.Parent = workspaceFrame
+    rightPane.Position = UDim2.new(0.33, 4, 0, 0)
+    rightPane.Size = UDim2.new(0.67, -4, 1, 0)
+    rightPane.BackgroundColor3 = palette.panel
+    rightPane.BackgroundTransparency = 0.12
+    rightPane.BorderSizePixel = 0
+    rightPane.ClipsDescendants = true
+    addCorner(rightPane, UDim.new(0, 7))
+    addStroke(rightPane, palette.border, 0.35)
+
+    -- Right Header: Target Title + Path + Quick Rule Buttons
+    local headerBar = Instance.new("Frame")
+    headerBar.Name = "HeaderBar"
+    headerBar.Parent = rightPane
+    headerBar.Position = UDim2.new(0, 8, 0, 6)
+    headerBar.Size = UDim2.new(1, -16, 0, 42)
+    headerBar.BackgroundColor3 = palette.bg
+    headerBar.BackgroundTransparency = 0.25
+    headerBar.BorderSizePixel = 0
+    addCorner(headerBar, UDim.new(0, 6))
+    addStroke(headerBar, palette.divider, 0.35)
+
+    local targetTitle = Instance.new("TextLabel")
+    targetTitle.Name = "TargetTitle"
+    targetTitle.Parent = headerBar
+    targetTitle.Position = UDim2.new(0, 8, 0, 3)
+    targetTitle.Size = UDim2.new(0.56, -8, 0, 18)
+    targetTitle.BackgroundTransparency = 1
+    targetTitle.Text = "No entry selected"
+    targetTitle.TextColor3 = palette.text
+    targetTitle.TextSize = 13
+    targetTitle.TextXAlignment = Enum.TextXAlignment.Left
+    targetTitle.TextTruncate = Enum.TextTruncate.AtEnd
+    targetTitle.FontFace = fontBold
+
+    local targetMeta = Instance.new("TextLabel")
+    targetMeta.Name = "TargetMeta"
+    targetMeta.Parent = headerBar
+    targetMeta.Position = UDim2.new(0, 8, 0, 21)
+    targetMeta.Size = UDim2.new(0.56, -8, 0, 17)
+    targetMeta.BackgroundTransparency = 1
+    targetMeta.Text = "Select any captured call on the left to inspect, edit & replay."
+    targetMeta.TextColor3 = palette.muted
+    targetMeta.TextSize = 11
+    targetMeta.TextXAlignment = Enum.TextXAlignment.Left
+    targetMeta.TextTruncate = Enum.TextTruncate.AtEnd
+    targetMeta.FontFace = fontRegular
+
+    local quickRulesFrame = Instance.new("Frame")
+    quickRulesFrame.Name = "QuickRules"
+    quickRulesFrame.Parent = headerBar
+    quickRulesFrame.AnchorPoint = Vector2.new(1, 0.5)
+    quickRulesFrame.Position = UDim2.new(1, -6, 0.5, 0)
+    quickRulesFrame.Size = UDim2.new(0.43, 0, 0, 24)
+    quickRulesFrame.BackgroundTransparency = 1
+
+    local qrLayout = Instance.new("UIListLayout")
+    qrLayout.FillDirection = Enum.FillDirection.Horizontal
+    qrLayout.HorizontalAlignment = Enum.HorizontalAlignment.Right
+    qrLayout.VerticalAlignment = Enum.VerticalAlignment.Center
+    qrLayout.Padding = UDim.new(0, 4)
+    qrLayout.SortOrder = Enum.SortOrder.LayoutOrder
+    qrLayout.Parent = quickRulesFrame
+
+    local qInterceptBtn = makePillButton(quickRulesFrame, "Break", palette.surface, 0.25, palette.amber)
+    qInterceptBtn.Size = UDim2.new(0.32, 0, 1, 0)
+    qInterceptBtn.TextSize = 11
+    qInterceptBtn.LayoutOrder = 1
+
+    local qBlockBtn = makePillButton(quickRulesFrame, "Block", palette.surface, 0.25, palette.danger)
+    qBlockBtn.Size = UDim2.new(0.32, 0, 1, 0)
+    qBlockBtn.TextSize = 11
+    qBlockBtn.LayoutOrder = 2
+
+    local qIgnoreBtn = makePillButton(quickRulesFrame, "Ignore", palette.surface, 0.25, palette.muted)
+    qIgnoreBtn.Size = UDim2.new(0.32, 0, 1, 0)
+    qIgnoreBtn.TextSize = 11
+    qIgnoreBtn.LayoutOrder = 3
+
+    -- Intercept Hold Banner (visible only when selected entry is currently HELD)
+    local holdBanner = Instance.new("Frame")
+    holdBanner.Name = "HoldBanner"
+    holdBanner.Parent = rightPane
+    holdBanner.Position = UDim2.new(0, 8, 0, 52)
+    holdBanner.Size = UDim2.new(1, -16, 0, 30)
+    holdBanner.BackgroundColor3 = Color3.fromRGB(58, 42, 16)
+    holdBanner.BackgroundTransparency = 0.08
+    holdBanner.BorderSizePixel = 0
+    holdBanner.Visible = false
+    addCorner(holdBanner, UDim.new(0, 6))
+    addStroke(holdBanner, palette.amber, 0.2)
+
+    local holdLabel = Instance.new("TextLabel")
+    holdLabel.Parent = holdBanner
+    holdLabel.Position = UDim2.new(0, 8, 0, 0)
+    holdLabel.Size = UDim2.new(0.46, -8, 1, 0)
+    holdLabel.BackgroundTransparency = 1
+    holdLabel.Text = "HOLD — Edit payload & decide:"
+    holdLabel.TextColor3 = palette.amber
+    holdLabel.TextSize = 11
+    holdLabel.TextXAlignment = Enum.TextXAlignment.Left
+    holdLabel.FontFace = fontBold
+
+    local holdActions = Instance.new("Frame")
+    holdActions.Parent = holdBanner
+    holdActions.AnchorPoint = Vector2.new(1, 0.5)
+    holdActions.Position = UDim2.new(1, -6, 0.5, 0)
+    holdActions.Size = UDim2.new(0.53, 0, 0, 22)
+    holdActions.BackgroundTransparency = 1
+
+    local holdLayout = Instance.new("UIListLayout")
+    holdLayout.FillDirection = Enum.FillDirection.Horizontal
+    holdLayout.HorizontalAlignment = Enum.HorizontalAlignment.Right
+    holdLayout.Padding = UDim.new(0, 4)
+    holdLayout.SortOrder = Enum.SortOrder.LayoutOrder
+    holdLayout.Parent = holdActions
+
+    local fwdEditedBtn = makePillButton(holdActions, "Forward Edited", palette.green, 0.72, palette.green)
+    fwdEditedBtn.Size = UDim2.new(0.41, 0, 1, 0)
+    fwdEditedBtn.TextSize = 11
+    fwdEditedBtn.LayoutOrder = 1
+
+    local fwdOrigBtn = makePillButton(holdActions, "Forward Orig", palette.surface, 0.2, palette.text)
+    fwdOrigBtn.Size = UDim2.new(0.35, 0, 1, 0)
+    fwdOrigBtn.TextSize = 11
+    fwdOrigBtn.LayoutOrder = 2
+
+    local dropBtn = makePillButton(holdActions, "Drop", palette.danger, 0.72, palette.danger)
+    dropBtn.Size = UDim2.new(0.21, 0, 1, 0)
+    dropBtn.TextSize = 11
+    dropBtn.LayoutOrder = 3
+
+    -- Sub-Tabs Bar (Edit & Resend | Response | Code | Rules)
+    local subTabBar = Instance.new("Frame")
+    subTabBar.Name = "SubTabBar"
+    subTabBar.Parent = rightPane
+    subTabBar.Position = UDim2.new(0, 8, 0, 53)
+    subTabBar.Size = UDim2.new(1, -16, 0, 26)
+    subTabBar.BackgroundTransparency = 1
+
+    local subTabLayout = Instance.new("UIListLayout")
+    subTabLayout.FillDirection = Enum.FillDirection.Horizontal
+    subTabLayout.Padding = UDim.new(0, 5)
+    subTabLayout.SortOrder = Enum.SortOrder.LayoutOrder
+    subTabLayout.Parent = subTabBar
+
+    local subTabButtons = { }
+    for idx, def in {
+        { id = "edit", label = "Edit & Resend" },
+        { id = "response", label = "Response" },
+        { id = "code", label = "Code" },
+        { id = "rules", label = "Rules (0)" }
+    } do
+        local sb = makePillButton(subTabBar, def.label, palette.surface, 0.45, palette.muted)
+        sb.Size = UDim2.new(0.24, 0, 1, 0)
+        sb.TextSize = 11
+        sb.FontFace = fontBold
+        sb.LayoutOrder = idx
+        subTabButtons[def.id] = sb
+    end
+
+    -- Content Host inside Right Pane
+    local contentHost = Instance.new("Frame")
+    contentHost.Name = "ContentHost"
+    contentHost.Parent = rightPane
+    contentHost.Position = UDim2.new(0, 8, 0, 83)
+    contentHost.Size = UDim2.new(1, -16, 1, -89)
+    contentHost.BackgroundTransparency = 1
+    contentHost.ClipsDescendants = true
+
+    local function updateRightVerticalLayout()
+        if holdBanner.Visible then
+            subTabBar.Position = UDim2.new(0, 8, 0, 86)
+            contentHost.Position = UDim2.new(0, 8, 0, 116)
+            contentHost.Size = UDim2.new(1, -16, 1, -122)
+        else
+            subTabBar.Position = UDim2.new(0, 8, 0, 53)
+            contentHost.Position = UDim2.new(0, 8, 0, 83)
+            contentHost.Size = UDim2.new(1, -16, 1, -89)
         end
     end
 
-    local alive = true
-    cons[#cons + 1] = shared.OnCloseEvent.Event:Connect(function()
-        alive = false
+    -- Helper to create a CodeBox container
+    local function createCodePanel(parent, size, pos)
+        local holder = Instance.new("Frame")
+        holder.Parent = parent
+        holder.Position = pos or UDim2.new(0, 0, 0, 0)
+        holder.Size = size or UDim2.new(1, 0, 1, 0)
+        holder.BackgroundColor3 = palette.bg
+        holder.BackgroundTransparency = 0.08
+        holder.BorderSizePixel = 0
+        holder.ClipsDescendants = true
+        addCorner(holder, UDim.new(0, 6))
+        addStroke(holder, palette.divider, 0.35)
+
+        local tb = Instance.new("TextBox")
+        tb.Parent = holder
+        tb.Size = UDim2.new(1, -4, 1, -4)
+        tb.Position = UDim2.new(0, 2, 0, 2)
+        tb.BackgroundTransparency = 1
+        tb.TextEditable = true
+        tb.MultiLine = true
+        tb.ClearTextOnFocus = false
+
+        local cb = shared.CodeBox(tb, shared.UseEnv)
+        return holder, cb
+    end
+
+    -- ---- SUB-VIEW 1: EDIT & RESEND ----
+    local editView = Instance.new("Frame")
+    editView.Name = "EditView"
+    editView.Parent = contentHost
+    editView.Size = UDim2.fromScale(1, 1)
+    editView.BackgroundTransparency = 1
+
+    local _, editCodeBox = createCodePanel(editView, UDim2.new(1, 0, 1, -56), UDim2.new(0, 0, 0, 0))
+    editCodeBox.Text = "-- Keta-m1n3r Network & Event Inspector\n-- Select a captured Remote, Bindable, or HTTP request to edit its payload and resend."
+
+    local statusToast = Instance.new("TextLabel")
+    statusToast.Name = "StatusToast"
+    statusToast.Parent = editView
+    statusToast.Position = UDim2.new(0, 2, 1, -52)
+    statusToast.Size = UDim2.new(1, -4, 0, 18)
+    statusToast.BackgroundTransparency = 1
+    statusToast.Text = "Ready — edit Lua payload above and click Send / Replay."
+    statusToast.TextColor3 = palette.muted
+    statusToast.TextSize = 11
+    statusToast.TextXAlignment = Enum.TextXAlignment.Left
+    statusToast.TextTruncate = Enum.TextTruncate.AtEnd
+    statusToast.FontFace = fontRegular
+
+    local editActionBar = Instance.new("Frame")
+    editActionBar.Name = "ActionBar"
+    editActionBar.Parent = editView
+    editActionBar.Position = UDim2.new(0, 0, 1, -30)
+    editActionBar.Size = UDim2.new(1, 0, 0, 28)
+    editActionBar.BackgroundTransparency = 1
+
+    local eaLayout = Instance.new("UIListLayout")
+    eaLayout.FillDirection = Enum.FillDirection.Horizontal
+    eaLayout.Padding = UDim.new(0, 5)
+    eaLayout.VerticalAlignment = Enum.VerticalAlignment.Center
+    eaLayout.SortOrder = Enum.SortOrder.LayoutOrder
+    eaLayout.Parent = editActionBar
+
+    local sendBtn = makePillButton(editActionBar, "▶ Send / Replay", palette.accent, 0.65, palette.text)
+    sendBtn.Size = UDim2.new(0.28, 0, 1, 0)
+    sendBtn.FontFace = fontBold
+    sendBtn.LayoutOrder = 1
+
+    local repeatBtn = makePillButton(editActionBar, "x1", palette.surface, 0.2, palette.cyan)
+    repeatBtn.Size = UDim2.new(0.10, 0, 1, 0)
+    repeatBtn.FontFace = fontBold
+    repeatBtn.LayoutOrder = 2
+
+    local hookObjBtn = makePillButton(editActionBar, "Hook [Obj]", palette.surface, 0.2, palette.green)
+    hookObjBtn.Size = UDim2.new(0.19, 0, 1, 0)
+    hookObjBtn.LayoutOrder = 3
+
+    local hookNameBtn = makePillButton(editActionBar, "Hook [Name]", palette.surface, 0.2, palette.green)
+    hookNameBtn.Size = UDim2.new(0.20, 0, 1, 0)
+    hookNameBtn.LayoutOrder = 4
+
+    local resetEditBtn = makePillButton(editActionBar, "Revert", palette.surface, 0.25, palette.muted)
+    resetEditBtn.Size = UDim2.new(0.19, 0, 1, 0)
+    resetEditBtn.LayoutOrder = 5
+
+    -- ---- SUB-VIEW 2: RESPONSE ----
+    local responseView = Instance.new("Frame")
+    responseView.Name = "ResponseView"
+    responseView.Parent = contentHost
+    responseView.Size = UDim2.fromScale(1, 1)
+    responseView.BackgroundTransparency = 1
+    responseView.Visible = false
+
+    local respTopBar = Instance.new("Frame")
+    respTopBar.Parent = responseView
+    respTopBar.Size = UDim2.new(1, 0, 0, 26)
+    respTopBar.BackgroundTransparency = 1
+
+    local respStatusLabel = Instance.new("TextLabel")
+    respStatusLabel.Parent = respTopBar
+    respStatusLabel.Position = UDim2.new(0, 2, 0, 0)
+    respStatusLabel.Size = UDim2.new(0.62, 0, 1, 0)
+    respStatusLabel.BackgroundTransparency = 1
+    respStatusLabel.Text = "No response captured yet"
+    respStatusLabel.TextColor3 = palette.muted
+    respStatusLabel.TextSize = 11
+    respStatusLabel.TextXAlignment = Enum.TextXAlignment.Left
+    respStatusLabel.TextTruncate = Enum.TextTruncate.AtEnd
+    respStatusLabel.FontFace = fontMedium
+
+    local respBtns = Instance.new("Frame")
+    respBtns.Parent = respTopBar
+    respBtns.AnchorPoint = Vector2.new(1, 0.5)
+    respBtns.Position = UDim2.new(1, 0, 0.5, 0)
+    respBtns.Size = UDim2.new(0.37, 0, 0, 24)
+    respBtns.BackgroundTransparency = 1
+
+    local rbLayout = Instance.new("UIListLayout")
+    rbLayout.FillDirection = Enum.FillDirection.Horizontal
+    rbLayout.HorizontalAlignment = Enum.HorizontalAlignment.Right
+    rbLayout.Padding = UDim.new(0, 4)
+    rbLayout.SortOrder = Enum.SortOrder.LayoutOrder
+    rbLayout.Parent = respBtns
+
+    local respFormatBtn = makePillButton(respBtns, "Lua View", palette.surface, 0.2, palette.cyan)
+    respFormatBtn.Size = UDim2.new(0.48, 0, 1, 0)
+    respFormatBtn.TextSize = 11
+    respFormatBtn.LayoutOrder = 1
+
+    local copyRespBtn = makePillButton(respBtns, "Copy Resp", palette.surface, 0.2, palette.text)
+    copyRespBtn.Size = UDim2.new(0.48, 0, 1, 0)
+    copyRespBtn.TextSize = 11
+    copyRespBtn.LayoutOrder = 2
+
+    local _, respCodeBox = createCodePanel(responseView, UDim2.new(1, 0, 1, -30), UDim2.new(0, 0, 0, 30))
+    respCodeBox.Text = "-- Select a captured request to inspect its server or HTTP response."
+
+    -- ---- SUB-VIEW 3: CODE ----
+    local codeView = Instance.new("Frame")
+    codeView.Name = "CodeView"
+    codeView.Parent = contentHost
+    codeView.Size = UDim2.fromScale(1, 1)
+    codeView.BackgroundTransparency = 1
+    codeView.Visible = false
+
+    local codeTopBar = Instance.new("Frame")
+    codeTopBar.Parent = codeView
+    codeTopBar.Size = UDim2.new(1, 0, 0, 26)
+    codeTopBar.BackgroundTransparency = 1
+
+    local ctLayout = Instance.new("UIListLayout")
+    ctLayout.FillDirection = Enum.FillDirection.Horizontal
+    ctLayout.Padding = UDim.new(0, 4)
+    ctLayout.SortOrder = Enum.SortOrder.LayoutOrder
+    ctLayout.Parent = codeTopBar
+
+    local copyCodeBtn = makePillButton(codeTopBar, "Copy Code", palette.surface, 0.2, palette.text)
+    copyCodeBtn.Size = UDim2.new(0.19, 0, 1, 0)
+    copyCodeBtn.TextSize = 11
+    copyCodeBtn.LayoutOrder = 1
+
+    local copyPathBtn = makePillButton(codeTopBar, "Copy Path", palette.surface, 0.2, palette.text)
+    copyPathBtn.Size = UDim2.new(0.19, 0, 1, 0)
+    copyPathBtn.TextSize = 11
+    copyPathBtn.LayoutOrder = 2
+
+    local copyArgsBtn = makePillButton(codeTopBar, "Copy Args", palette.surface, 0.2, palette.text)
+    copyArgsBtn.Size = UDim2.new(0.19, 0, 1, 0)
+    copyArgsBtn.TextSize = 11
+    copyArgsBtn.LayoutOrder = 3
+
+    local copyCallerBtn = makePillButton(codeTopBar, "Copy Caller", palette.surface, 0.2, palette.text)
+    copyCallerBtn.Size = UDim2.new(0.20, 0, 1, 0)
+    copyCallerBtn.TextSize = 11
+    copyCallerBtn.LayoutOrder = 4
+
+    local decompileBtn = makePillButton(codeTopBar, "Decompile", palette.surface, 0.2, palette.purple)
+    decompileBtn.Size = UDim2.new(0.19, 0, 1, 0)
+    decompileBtn.TextSize = 11
+    decompileBtn.LayoutOrder = 5
+
+    local _, genCodeBox = createCodePanel(codeView, UDim2.new(1, 0, 1, -30), UDim2.new(0, 0, 0, 30))
+    genCodeBox.Text = "-- Generated standalone Lua script will appear here."
+
+    -- ---- SUB-VIEW 4: RULES ----
+    local rulesView = Instance.new("Frame")
+    rulesView.Name = "RulesView"
+    rulesView.Parent = contentHost
+    rulesView.Size = UDim2.fromScale(1, 1)
+    rulesView.BackgroundTransparency = 1
+    rulesView.Visible = false
+
+    local rulesList = Instance.new("ScrollingFrame")
+    rulesList.Name = "RulesList"
+    rulesList.Parent = rulesView
+    rulesList.Size = UDim2.new(1, 0, 1, 0)
+    rulesList.BackgroundColor3 = palette.bg
+    rulesList.BackgroundTransparency = 0.15
+    rulesList.BorderSizePixel = 0
+    rulesList.ScrollBarThickness = 3
+    rulesList.ScrollBarImageColor3 = palette.border
+    rulesList.CanvasSize = UDim2.new(0, 0, 0, 0)
+    rulesList.AutomaticCanvasSize = Enum.AutomaticSize.Y
+    addCorner(rulesList, UDim.new(0, 6))
+    addStroke(rulesList, palette.divider, 0.35)
+    addPadding(rulesList, 6, 6, 6, 6)
+
+    local rulesLayout = Instance.new("UIListLayout")
+    rulesLayout.Padding = UDim.new(0, 5)
+    rulesLayout.SortOrder = Enum.SortOrder.LayoutOrder
+    rulesLayout.Parent = rulesList
+
+    -- =========================================================
+    -- UI REFRESH & SELECTION LOGIC
+    -- =========================================================
+    local function setStatus(text, color)
+        statusToast.Text = text
+        statusToast.TextColor3 = color or palette.muted
+    end
+
+    local function countRules()
+        local n = 0
+        for _, map in { rules.block, rules.ignore, rules.hookArgs, rules.intercept } do
+            for _ in map do
+                n += 1
+            end
+        end
+        return n
+    end
+
+    local function countHeld()
+        local n = 0
+        for _ in heldIntercepts do
+            n += 1
+        end
+        return n
+    end
+
+    local function refreshTopBar()
+        for _, def in tabDefs do
+            local tInfo = tabButtons[def.id]
+            local active = activeTab == def.id
+            local count = #entriesByTab[def.id]
+            local suffix = (def.id == "http" and not httpAvailable) and " [N/A]" or (" (" .. tostring(count) .. ")")
+            tInfo.btn.Text = def.label .. suffix
+            setButtonStyle(
+                tInfo.btn,
+                active and palette.accent or palette.surface,
+                active and 0.72 or 0.5,
+                active and palette.text or palette.muted,
+                active and palette.accent or palette.border
+            )
+        end
+
+        local heldCount = countHeld()
+        if interceptGlobal or heldCount > 0 then
+            interceptBtn.Text = heldCount > 0 and ("Intercept (" .. heldCount .. " HELD)") or "Intercept: ON"
+            setButtonStyle(interceptBtn, palette.amber, 0.72, palette.amber, palette.amber)
+        else
+            interceptBtn.Text = "Intercept: Off"
+            setButtonStyle(interceptBtn, palette.surface, 0.25, palette.muted, palette.border)
+        end
+
+        if paused then
+            recordBtn.Text = "❚❚ Paused"
+            setButtonStyle(recordBtn, palette.amber, 0.78, palette.amber, palette.amber)
+        else
+            recordBtn.Text = "● Rec"
+            setButtonStyle(recordBtn, palette.surface, 0.15, palette.green, palette.border)
+        end
+
+        subTabButtons.rules.Text = "Rules (" .. tostring(countRules()) .. ")"
+        dirGroup.Visible = activeTab == "remotes"
+        for dir, btn in dirButtons do
+            local active = remoteDirFilter == dir
+            setButtonStyle(
+                btn,
+                active and palette.accent or palette.surface,
+                active and 0.72 or 0.5,
+                active and palette.text or palette.muted,
+                active and palette.accent or palette.border
+            )
+        end
+    end
+
+    local function refreshRulesView()
+        for _, child in rulesList:GetChildren() do
+            if child:IsA("Frame") or child:IsA("TextLabel") then
+                child:Destroy()
+            end
+        end
+
+        local categories = {
+            { key = "intercept", title = "BREAKPOINT", color = palette.amber, map = rules.intercept },
+            { key = "hookArgs", title = "HOOK ARGS", color = palette.green, map = rules.hookArgs },
+            { key = "block", title = "BLOCKED", color = palette.danger, map = rules.block },
+            { key = "ignore", title = "IGNORED", color = palette.muted, map = rules.ignore }
+        }
+
+        local total = 0
+        for _, cat in categories do
+            for ruleKey, meta in cat.map do
+                total += 1
+                local row = Instance.new("Frame")
+                row.Parent = rulesList
+                row.Size = UDim2.new(1, 0, 0, 28)
+                row.BackgroundColor3 = palette.surface
+                row.BackgroundTransparency = 0.25
+                row.BorderSizePixel = 0
+                row.LayoutOrder = total
+                addCorner(row, UDim.new(0, 5))
+                addStroke(row, palette.divider, 0.4)
+
+                local tag = Instance.new("TextLabel")
+                tag.Parent = row
+                tag.Position = UDim2.new(0, 6, 0.5, -9)
+                tag.Size = UDim2.new(0, 74, 0, 18)
+                tag.BackgroundColor3 = cat.color
+                tag.BackgroundTransparency = 0.8
+                tag.Text = cat.title
+                tag.TextColor3 = cat.color
+                tag.TextSize = 10
+                tag.FontFace = fontBold
+                addCorner(tag, UDim.new(0, 4))
+
+                local lbl = Instance.new("TextLabel")
+                lbl.Parent = row
+                lbl.Position = UDim2.new(0, 86, 0, 0)
+                lbl.Size = UDim2.new(1, -152, 1, 0)
+                lbl.BackgroundTransparency = 1
+                lbl.Text = tostring(meta.label or ruleKey) .. "  [" .. tostring(meta.kind or "any") .. "]"
+                lbl.TextColor3 = palette.text
+                lbl.TextSize = 11
+                lbl.TextXAlignment = Enum.TextXAlignment.Left
+                lbl.TextTruncate = Enum.TextTruncate.AtEnd
+                lbl.FontFace = fontRegular
+
+                local rmBtn = makePillButton(row, "Remove", palette.danger, 0.78, palette.danger)
+                rmBtn.AnchorPoint = Vector2.new(1, 0.5)
+                rmBtn.Position = UDim2.new(1, -6, 0.5, 0)
+                rmBtn.Size = UDim2.new(0, 56, 0, 20)
+                rmBtn.TextSize = 10
+                cons[#cons + 1] = rmBtn.MouseButton1Click:Connect(function()
+                    cat.map[ruleKey] = nil
+                    refreshTopBar()
+                    refreshRulesView()
+                end)
+            end
+        end
+
+        if total == 0 then
+            local empty = Instance.new("TextLabel")
+            empty.Parent = rulesList
+            empty.Size = UDim2.new(1, 0, 0, 36)
+            empty.BackgroundTransparency = 1
+            empty.Text = "No active rules. Use Break, Block, Ignore, or Hook [Obj/Name] on any captured call."
+            empty.TextColor3 = palette.muted
+            empty.TextSize = 11
+            empty.TextWrapped = true
+            empty.FontFace = fontRegular
+        end
+    end
+
+    local function updateQuickRuleButtons()
+        if not selectedEntry then
+            setButtonStyle(qInterceptBtn, palette.surface, 0.45, palette.muted, palette.border)
+            setButtonStyle(qBlockBtn, palette.surface, 0.45, palette.muted, palette.border)
+            setButtonStyle(qIgnoreBtn, palette.surface, 0.45, palette.muted, palette.border)
+            return
+        end
+
+        local objKey = selectedEntry.target or selectedEntry.host or selectedEntry.url
+        local nameKey = selectedEntry.nameKey
+
+        local isBrk = getRuleMatch(rules.intercept, objKey, nameKey) ~= nil
+        local isBlk = getRuleMatch(rules.block, objKey, nameKey) ~= nil
+        local isIgn = getRuleMatch(rules.ignore, objKey, nameKey) ~= nil
+
+        qInterceptBtn.Text = isBrk and "Break ●" or "Break"
+        setButtonStyle(qInterceptBtn, isBrk and palette.amber or palette.surface, isBrk and 0.72 or 0.25, isBrk and palette.amber or palette.muted, isBrk and palette.amber or palette.border)
+
+        qBlockBtn.Text = isBlk and "Blocked" or "Block"
+        setButtonStyle(qBlockBtn, isBlk and palette.danger or palette.surface, isBlk and 0.72 or 0.25, isBlk and palette.danger or palette.muted, isBlk and palette.danger or palette.border)
+
+        qIgnoreBtn.Text = isIgn and "Ignored" or "Ignore"
+        setButtonStyle(qIgnoreBtn, isIgn and palette.accent or palette.surface, isIgn and 0.72 or 0.25, isIgn and palette.accent or palette.muted, isIgn and palette.accent or palette.border)
+    end
+
+    local function refreshResponsePane()
+        if not selectedEntry then
+            respStatusLabel.Text = "No entry selected"
+            respStatusLabel.TextColor3 = palette.muted
+            respCodeBox.Text = "-- Select a captured request to inspect its response."
+            return
+        end
+
+        local resp = selectedEntry.latestReplay or selectedEntry.response
+        local sourceTag = selectedEntry.latestReplay and ("Replay #" .. tostring(selectedEntry.replayCount or 1)) or "Original"
+        if resp then
+            local latency = resp.latencyMs and (" • " .. tostring(resp.latencyMs) .. " ms") or ""
+            if resp.err then
+                respStatusLabel.Text = sourceTag .. " • Error" .. latency
+                respStatusLabel.TextColor3 = palette.danger
+            elseif selectedEntry.tab == "http" then
+                local code = typeof(resp.data) == "table" and resp.data.StatusCode or "OK"
+                respStatusLabel.Text = sourceTag .. " • HTTP " .. tostring(code) .. latency
+                respStatusLabel.TextColor3 = (tonumber(code) and tonumber(code) < 400) and palette.green or palette.amber
+            else
+                respStatusLabel.Text = sourceTag .. " • Returned (" .. tostring(resp.count or 0) .. " val)" .. latency
+                respStatusLabel.TextColor3 = palette.green
+            end
+        elseif selectedEntry.expectsResponse then
+            respStatusLabel.Text = "Pending server / callback response..."
+            respStatusLabel.TextColor3 = palette.amber
+        else
+            respStatusLabel.Text = "One-way call (no return value)"
+            respStatusLabel.TextColor3 = palette.muted
+        end
+
+        respFormatBtn.Visible = selectedEntry.tab == "http"
+        respFormatBtn.Text = responseRawMode and "Raw / JSON" or "Lua View"
+        respCodeBox.Text = formatResponseData(selectedEntry, responseRawMode)
+    end
+
+    local function switchSubTab(subId)
+        activeSubTab = subId
+        editView.Visible = subId == "edit"
+        responseView.Visible = subId == "response"
+        codeView.Visible = subId == "code"
+        rulesView.Visible = subId == "rules"
+
+        for id, btn in subTabButtons do
+            local active = id == subId
+            setButtonStyle(
+                btn,
+                active and palette.accent or palette.surface,
+                active and 0.72 or 0.45,
+                active and palette.text or palette.muted,
+                active and palette.accent or palette.border
+            )
+        end
+
+        if subId == "response" then
+            refreshResponsePane()
+        elseif subId == "rules" then
+            refreshRulesView()
+        end
+    end
+
+    local function updateRowBadge(entry)
+        if not entry or not entry.row or not entry.row.Parent then return end
+        local badge = entry.row:FindFirstChild("StatusBadge")
+        if not badge then return end
+
+        if heldIntercepts[entry] then
+            badge.Text = "HOLD"
+            badge.TextColor3 = palette.amber
+            badge.BackgroundColor3 = palette.amber
+            badge.BackgroundTransparency = 0.78
+            badge.Visible = true
+        elseif entry.dropped then
+            badge.Text = "DROP"
+            badge.TextColor3 = palette.danger
+            badge.BackgroundColor3 = palette.danger
+            badge.BackgroundTransparency = 0.78
+            badge.Visible = true
+        elseif entry.blocked then
+            badge.Text = "BLK"
+            badge.TextColor3 = palette.danger
+            badge.BackgroundColor3 = palette.danger
+            badge.BackgroundTransparency = 0.78
+            badge.Visible = true
+        elseif entry.latestReplay or entry.response then
+            local r = entry.latestReplay or entry.response
+            if r.err then
+                badge.Text = "ERR"
+                badge.TextColor3 = palette.danger
+                badge.BackgroundColor3 = palette.danger
+                badge.BackgroundTransparency = 0.8
+            elseif entry.tab == "http" and typeof(r.data) == "table" and r.data.StatusCode then
+                badge.Text = tostring(r.data.StatusCode)
+                local okStatus = tonumber(r.data.StatusCode) and tonumber(r.data.StatusCode) < 400
+                badge.TextColor3 = okStatus and palette.green or palette.amber
+                badge.BackgroundColor3 = okStatus and palette.green or palette.amber
+                badge.BackgroundTransparency = 0.82
+            elseif r.latencyMs then
+                badge.Text = tostring(r.latencyMs) .. "ms"
+                badge.TextColor3 = palette.green
+                badge.BackgroundColor3 = palette.green
+                badge.BackgroundTransparency = 0.84
+            else
+                badge.Text = "OK"
+                badge.TextColor3 = palette.green
+                badge.BackgroundColor3 = palette.green
+                badge.BackgroundTransparency = 0.84
+            end
+            badge.Visible = true
+        elseif entry.hooked then
+            badge.Text = "HOOK"
+            badge.TextColor3 = palette.green
+            badge.BackgroundColor3 = palette.green
+            badge.BackgroundTransparency = 0.82
+            badge.Visible = true
+        else
+            badge.Visible = false
+        end
+    end
+
+    local function selectEntry(entry)
+        selectedEntry = entry
+
+        for _, tabName in { "remotes", "events", "http" } do
+            for _, item in entriesByTab[tabName] do
+                if item.row and item.row.Parent then
+                    local isSel = item == entry
+                    item.row.BackgroundColor3 = isSel and palette.surfaceHover or palette.surface
+                    item.row.BackgroundTransparency = isSel and 0.1 or 0.45
+                    local st = item.row:FindFirstChildOfClass("UIStroke")
+                    if st then
+                        st.Color = isSel and palette.accent or palette.divider
+                        st.Transparency = isSel and 0.2 or 0.55
+                    end
+                end
+            end
+        end
+
+        if not entry then
+            targetTitle.Text = "No entry selected"
+            targetMeta.Text = "Select any captured call on the left to inspect, edit & replay."
+            holdBanner.Visible = false
+            updateRightVerticalLayout()
+            updateQuickRuleButtons()
+            return
+        end
+
+        targetTitle.Text = entry.displayName .. "  •  " .. tostring(entry.method or entry.className or "")
+        if entry.tab == "http" then
+            targetMeta.Text = tostring(entry.funcName or "request") .. "  |  " .. tostring(entry.url or "")
+        else
+            local callerStr = entry.caller and ("  |  Caller: " .. entry.caller.Name) or ""
+            local dirStr = entry.tab == "remotes" and (entry.direction == "in" and "Server -> Client" or "Client -> Server") or "Bindable"
+            targetMeta.Text = dirStr .. "  |  " .. tostring(entry.fullPath or "") .. callerStr
+        end
+
+        holdBanner.Visible = heldIntercepts[entry] ~= nil
+        updateRightVerticalLayout()
+
+        editCodeBox.Text = entry.editedText or buildEditablePayload(entry)
+        genCodeBox.Text = buildStandaloneCode(entry)
+        refreshResponsePane()
+        updateQuickRuleButtons()
+
+        local hasResp = (entry.latestReplay or entry.response) ~= nil
+        subTabButtons.response.Text = hasResp and "Response ●" or "Response"
+        setStatus("Loaded " .. entry.displayName .. " — edit payload & click Send / Replay.", palette.muted)
+    end
+
+    local function matchesFilter(entry)
+        if entry.tab ~= activeTab then return false end
+        if activeTab == "remotes" and remoteDirFilter ~= "all" and entry.direction ~= remoteDirFilter then
+            return false
+        end
+        local q = searchBox.Text:lower():gsub("^%s+", ""):gsub("%s+$", "")
+        if q == "" then return true end
+        return entry.searchIndex:find(q, 1, true) ~= nil
+    end
+
+    local function refreshStreamVisibility()
+        local visibleCount = 0
+        for _, tabName in { "remotes", "events", "http" } do
+            for _, entry in entriesByTab[tabName] do
+                if entry.row and entry.row.Parent then
+                    local show = matchesFilter(entry)
+                    entry.row.Visible = show
+                    if show then
+                        visibleCount += 1
+                    end
+                end
+            end
+        end
+        streamStats.Text = tostring(visibleCount) .. " shown"
+        emptyStreamLabel.Visible = visibleCount == 0
+        if activeTab == "http" and not httpAvailable then
+            emptyStreamLabel.Text = "HTTP Spy unavailable on this executor\n(missing request / hookmetamethod)."
+        elseif activeTab == "remotes" and not hooksAvailable and remoteDirFilter == "out" then
+            emptyStreamLabel.Text = "Outgoing hooks unavailable on this executor.\nSwitch to 'In' to monitor Server -> Client traffic."
+        else
+            emptyStreamLabel.Text = "Listening for " .. activeTab .. "...\nTrigger a call in-game to capture & edit."
+        end
+    end
+
+    local function createLogRow(entry)
+        local row = Instance.new("TextButton")
+        row.Name = "Entry_" .. tostring(entry.id)
+        row.Parent = streamList
+        row.Size = UDim2.new(1, -2, 0, 32)
+        row.BackgroundColor3 = palette.surface
+        row.BackgroundTransparency = 0.45
+        row.BorderSizePixel = 0
+        row.AutoButtonColor = false
+        row.Text = ""
+        row.LayoutOrder = entry.order
+        row.Visible = matchesFilter(entry)
+        addCorner(row, UDim.new(0, 5))
+        addStroke(row, palette.divider, 0.55)
+
+        local accentBar = Instance.new("Frame")
+        accentBar.Name = "Accent"
+        accentBar.Parent = row
+        accentBar.Position = UDim2.new(0, 0, 0.14, 0)
+        accentBar.Size = UDim2.new(0, 3, 0.72, 0)
+        accentBar.BackgroundColor3 = entry.accentColor or palette.accent
+        accentBar.BorderSizePixel = 0
+        addCorner(accentBar, UDim.new(1, 0))
+
+        local tagPill = Instance.new("TextLabel")
+        tagPill.Name = "Tag"
+        tagPill.Parent = row
+        tagPill.Position = UDim2.new(0, 7, 0.5, -8)
+        tagPill.Size = UDim2.new(0, 34, 0, 16)
+        tagPill.BackgroundColor3 = entry.tagColor or entry.accentColor or palette.accent
+        tagPill.BackgroundTransparency = 0.8
+        tagPill.Text = entry.tagText or "EVT"
+        tagPill.TextColor3 = entry.tagColor or entry.accentColor or palette.accent
+        tagPill.TextSize = 9
+        tagPill.FontFace = fontBold
+        addCorner(tagPill, UDim.new(0, 3))
+
+        local nameLbl = Instance.new("TextLabel")
+        nameLbl.Name = "Label"
+        nameLbl.Parent = row
+        nameLbl.Position = UDim2.new(0, 45, 0, 0)
+        nameLbl.Size = UDim2.new(1, -92, 1, 0)
+        nameLbl.BackgroundTransparency = 1
+        nameLbl.Text = truncate(entry.displayName, 24)
+        nameLbl.TextColor3 = palette.text
+        nameLbl.TextSize = 11
+        nameLbl.TextXAlignment = Enum.TextXAlignment.Left
+        nameLbl.TextTruncate = Enum.TextTruncate.AtEnd
+        nameLbl.FontFace = fontMedium
+
+        local badge = Instance.new("TextLabel")
+        badge.Name = "StatusBadge"
+        badge.Parent = row
+        badge.AnchorPoint = Vector2.new(1, 0.5)
+        badge.Position = UDim2.new(1, -5, 0.5, 0)
+        badge.Size = UDim2.new(0, 40, 0, 16)
+        badge.BackgroundColor3 = palette.green
+        badge.BackgroundTransparency = 0.82
+        badge.Text = ""
+        badge.TextColor3 = palette.green
+        badge.TextSize = 9
+        badge.FontFace = fontBold
+        badge.Visible = false
+        addCorner(badge, UDim.new(0, 3))
+
+        cons[#cons + 1] = row.MouseButton1Click:Connect(function()
+            selectEntry(entry)
+        end)
+
+        entry.row = row
+        updateRowBadge(entry)
+        return row
+    end
+
+    -- =========================================================
+    -- PAYLOAD COMPILER & REPLAY ENGINE
+    -- =========================================================
+    local function compileEditorPayload(codeStr)
+        local okLoad, fnOrErr = pcall(loadstring, codeStr)
+        if not okLoad or typeof(fnOrErr) ~= "function" then
+            return false, "Syntax error: " .. tostring(fnOrErr)
+        end
+        local okRun, res = pcall(fnOrErr)
+        if not okRun then
+            return false, "Eval error: " .. tostring(res)
+        end
+        if typeof(res) ~= "table" then
+            return false, "Payload must return a Lua table (got " .. typeof(res) .. ")"
+        end
+        return true, res
+    end
+
+    local function executeReplay(entry, payloadTable, times)
+        times = math.max(1, tonumber(times) or 1)
+        entry.editedText = editCodeBox.Text
+
+        task.spawn(function()
+            replayingDepth += 1
+            local lastResp = nil
+
+            for i = 1, times do
+                local t0 = os.clock()
+                if entry.tab == "http" then
+                    if not genv.request then
+                        lastResp = { err = "Executor does not expose global `request`.", latencyMs = 0 }
+                        break
+                    end
+                    local ok, res = pcall(genv.request, {
+                        Url = payloadTable.Url or entry.url,
+                        Method = payloadTable.Method or entry.method or "GET",
+                        Headers = payloadTable.Headers,
+                        Body = payloadTable.Body
+                    })
+                    local ms = math.floor((os.clock() - t0) * 1000 + 0.5)
+                    if ok then
+                        lastResp = { data = res, latencyMs = ms }
+                    else
+                        lastResp = { err = tostring(res), latencyMs = ms }
+                    end
+                elseif entry.tab == "remotes" then
+                    local inst = entry.target
+                    if not inst then
+                        lastResp = { err = "Target remote instance no longer exists.", latencyMs = 0 }
+                        break
+                    end
+                    local maxN = getMaxIndex(payloadTable, 0)
+                    if entry.direction == "out" then
+                        if inst:IsA("RemoteFunction") then
+                            local ok, packed, cnt = pcall(function()
+                                local p, c = packArgs(inst:InvokeServer(unpack(payloadTable, 1, maxN)))
+                                return p, c
+                            end)
+                            local ms = math.floor((os.clock() - t0) * 1000 + 0.5)
+                            if ok then
+                                lastResp = { values = packed, count = cnt, latencyMs = ms }
+                            else
+                                lastResp = { err = tostring(packed), latencyMs = ms }
+                            end
+                        else
+                            local ok, err = pcall(function()
+                                inst:FireServer(unpack(payloadTable, 1, maxN))
+                            end)
+                            local ms = math.floor((os.clock() - t0) * 1000 + 0.5)
+                            lastResp = ok and { values = { }, count = 0, latencyMs = ms, oneWay = true } or { err = tostring(err), latencyMs = ms }
+                        end
+                    else
+                        if inst:IsA("RemoteFunction") then
+                            local getcb = getfenv().getcallbackvalue
+                            if not getcb then
+                                lastResp = { err = "getcallbackvalue is unavailable on this executor.", latencyMs = 0 }
+                                break
+                            end
+                            local okCb, cb = pcall(getcb, inst, "OnClientInvoke")
+                            if okCb and typeof(cb) == "function" then
+                                local ok, packed, cnt = pcall(function()
+                                    local p, c = packArgs(cb(unpack(payloadTable, 1, maxN)))
+                                    return p, c
+                                end)
+                                local ms = math.floor((os.clock() - t0) * 1000 + 0.5)
+                                lastResp = ok and { values = packed, count = cnt, latencyMs = ms } or { err = tostring(packed), latencyMs = ms }
+                            else
+                                lastResp = { err = "No OnClientInvoke callback bound.", latencyMs = 0 }
+                            end
+                        else
+                            local fs = getfenv().firesignal
+                            if not fs then
+                                lastResp = { err = "firesignal is unavailable on this executor.", latencyMs = 0 }
+                                break
+                            end
+                            local ok, err = pcall(fs, inst.OnClientEvent, unpack(payloadTable, 1, maxN))
+                            local ms = math.floor((os.clock() - t0) * 1000 + 0.5)
+                            lastResp = ok and { values = { }, count = 0, latencyMs = ms, oneWay = true } or { err = tostring(err), latencyMs = ms }
+                        end
+                    end
+                elseif entry.tab == "events" then
+                    local inst = entry.target
+                    if not inst then
+                        lastResp = { err = "Target bindable instance no longer exists.", latencyMs = 0 }
+                        break
+                    end
+                    local maxN = getMaxIndex(payloadTable, 0)
+                    if inst:IsA("BindableFunction") then
+                        local ok, packed, cnt = pcall(function()
+                            local p, c = packArgs(inst:Invoke(unpack(payloadTable, 1, maxN)))
+                            return p, c
+                        end)
+                        local ms = math.floor((os.clock() - t0) * 1000 + 0.5)
+                        lastResp = ok and { values = packed, count = cnt, latencyMs = ms } or { err = tostring(packed), latencyMs = ms }
+                    else
+                        local ok, err = pcall(function()
+                            inst:Fire(unpack(payloadTable, 1, maxN))
+                        end)
+                        local ms = math.floor((os.clock() - t0) * 1000 + 0.5)
+                        lastResp = ok and { values = { }, count = 0, latencyMs = ms, oneWay = true } or { err = tostring(err), latencyMs = ms }
+                    end
+                end
+
+                if i < times then
+                    task.wait(0.05)
+                end
+            end
+
+            replayingDepth = math.max(0, replayingDepth - 1)
+
+            entry.replayCount = (entry.replayCount or 0) + times
+            entry.latestReplay = lastResp
+            updateRowBadge(entry)
+
+            if selectedEntry == entry then
+                genCodeBox.Text = buildStandaloneCode(entry, payloadTable)
+                refreshResponsePane()
+                subTabButtons.response.Text = "Response ●"
+                if lastResp and lastResp.err then
+                    setStatus("Replay error: " .. tostring(lastResp.err), palette.danger)
+                elseif entry.tab == "http" and lastResp and typeof(lastResp.data) == "table" then
+                    setStatus(("Replayed x%d -> HTTP %s (%d ms) — view Response tab"):format(times, tostring(lastResp.data.StatusCode or "?"), lastResp.latencyMs or 0), palette.green)
+                elseif lastResp and not lastResp.oneWay then
+                    setStatus(("Replayed x%d -> Returned %d value(s) in %d ms — view Response tab"):format(times, lastResp.count or 0, lastResp.latencyMs or 0), palette.green)
+                else
+                    setStatus(("Sent x%d in %d ms."):format(times, lastResp and lastResp.latencyMs or 0), palette.green)
+                end
+            end
+        end)
+    end
+
+    -- =========================================================
+    -- QUEUE CONSUMER (SAFE MAIN-THREAD UI UPDATES)
+    -- =========================================================
+    local function pushToQueue(item)
+        pendingQueue[#pendingQueue + 1] = item
+    end
+
+    local function processQueueItem(item)
+        if paused and not item.interceptRecord then return end
+
+        local speedKey = item.target or item.shortHost or item.displayName
+        if not item.interceptRecord then
+            if isTargetIgnored(item.target, item.nameKey) then return end
+            if settings.Ignore_spammy_logs and (tonumber(logSpeed[speedKey]) or 0) > spamLimit then
+                return
+            end
+            logSpeed[speedKey] = (tonumber(logSpeed[speedKey]) or 0) + 1
+        end
+
+        nextEntryId += 1
+        layoutOrder -= 1
+
+        local entry = shared:AddObject({
+            id = nextEntryId,
+            order = layoutOrder,
+            tab = item.tab,
+            direction = item.direction,
+            target = item.target,
+            className = item.className,
+            method = item.method,
+            displayName = item.displayName,
+            nameKey = item.nameKey,
+            fullPath = item.fullPath,
+            args = item.args,
+            argCount = item.argCount,
+            caller = item.caller,
+            url = item.url,
+            host = item.host,
+            shortHost = item.shortHost,
+            protocol = item.protocol,
+            funcName = item.funcName,
+            headers = item.headers,
+            body = item.body,
+            expectsResponse = item.expectsResponse,
+            responseHolder = item.responseHolder,
+            blocked = item.blocked,
+            hooked = item.hooked,
+            accentColor = item.accentColor,
+            tagColor = item.tagColor,
+            tagText = item.tagText,
+            searchIndex = (tostring(item.displayName) .. " " .. tostring(item.fullPath or item.url or "") .. " " .. tostring(item.method or "") .. " " .. tostring(item.className or "")):lower()
+        })
+
+        if item.interceptRecord then
+            heldIntercepts[entry] = item.interceptRecord
+        end
+
+        local list = entriesByTab[entry.tab]
+        table.insert(list, 1, entry)
+
+        local maxLogs = math.max((settings.Maximum_log_amount or 10) * 5, 10)
+        while #list > maxLogs do
+            local oldest = table.remove(list, #list)
+            if oldest and oldest ~= selectedEntry and not heldIntercepts[oldest] then
+                if oldest.row then oldest.row:Destroy() end
+            else
+                -- Keep held/selected entry in list if at tail
+                table.insert(list, oldest)
+                break
+            end
+        end
+
+        createLogRow(entry)
+        refreshTopBar()
+        refreshStreamVisibility()
+
+        if item.interceptRecord then
+            activeTab = entry.tab
+            refreshTopBar()
+            refreshStreamVisibility()
+            selectEntry(entry)
+            switchSubTab("edit")
+            setStatus("INTERCEPTED! Edit payload and click Forward Edited, Forward Orig, or Drop.", palette.amber)
+        end
+
+        -- Watch async response arrival (RemoteFunction / BindableFunction / HTTP)
+        if entry.expectsResponse and entry.responseHolder then
+            task.spawn(function()
+                while alive and entry.row and entry.row.Parent and not entry.responseHolder.done do
+                    task.wait(0.03)
+                end
+                if entry.responseHolder.done then
+                    entry.response = {
+                        values = entry.responseHolder.values,
+                        count = entry.responseHolder.count,
+                        data = entry.responseHolder.data,
+                        err = entry.responseHolder.err,
+                        latencyMs = entry.responseHolder.latencyMs
+                    }
+                    updateRowBadge(entry)
+                    if selectedEntry == entry then
+                        refreshResponsePane()
+                        subTabButtons.response.Text = "Response ●"
+                    end
+                end
+            end)
+        end
+    end
+
+    cons[#cons + 1] = runService.RenderStepped:Connect(function()
+        local processed = 0
+        while #pendingQueue > 0 and processed < 16 do
+            local item = table.remove(pendingQueue, 1)
+            processed += 1
+            pcall(processQueueItem, item)
+        end
     end)
 
     task.spawn(function()
         while alive and task.wait(5) do
-            for i in logSpeed do
-                logSpeed[i] = 0
+            table.clear(logSpeed)
+        end
+    end)
+
+    -- Release any held intercepts on close so the game never deadlocks
+    cons[#cons + 1] = shared.OnCloseEvent.Event:Connect(function()
+        alive = false
+        for entry, rec in heldIntercepts do
+            rec.action = "original"
+            heldIntercepts[entry] = nil
+        end
+    end)
+
+    -- =========================================================
+    -- INTERCEPT RESOLUTION
+    -- =========================================================
+    local function resolveHeldEntry(mode)
+        if not selectedEntry then return end
+        local rec = heldIntercepts[selectedEntry]
+        if not rec then return end
+
+        if mode == "edited" then
+            local ok, parsed = compileEditorPayload(editCodeBox.Text)
+            if not ok then
+                setStatus(parsed, palette.danger)
+                return
             end
+            rec.edited = parsed
+            rec.editedCount = getMaxIndex(parsed, 0)
+            selectedEntry.editedText = editCodeBox.Text
+            rec.action = "edited"
+            setStatus("Forwarded with modified payload!", palette.green)
+        elseif mode == "drop" then
+            selectedEntry.dropped = true
+            rec.action = "drop"
+            setStatus("Dropped intercepted call.", palette.danger)
+        else
+            rec.action = "original"
+            setStatus("Forwarded original call.", palette.muted)
+        end
+
+        heldIntercepts[selectedEntry] = nil
+        holdBanner.Visible = false
+        updateRightVerticalLayout()
+        updateRowBadge(selectedEntry)
+        refreshTopBar()
+    end
+
+    -- =========================================================
+    -- UI BUTTON HANDLERS
+    -- =========================================================
+    for _, def in tabDefs do
+        cons[#cons + 1] = tabButtons[def.id].btn.MouseButton1Click:Connect(function()
+            activeTab = def.id
+            refreshTopBar()
+            refreshStreamVisibility()
+        end)
+    end
+
+    for dir, btn in dirButtons do
+        cons[#cons + 1] = btn.MouseButton1Click:Connect(function()
+            remoteDirFilter = dir
+            refreshTopBar()
+            refreshStreamVisibility()
+        end)
+    end
+
+    for id, btn in subTabButtons do
+        cons[#cons + 1] = btn.MouseButton1Click:Connect(function()
+            switchSubTab(id)
+        end)
+    end
+
+    cons[#cons + 1] = searchBox:GetPropertyChangedSignal("Text"):Connect(refreshStreamVisibility)
+
+    cons[#cons + 1] = recordBtn.MouseButton1Click:Connect(function()
+        paused = not paused
+        refreshTopBar()
+    end)
+
+    cons[#cons + 1] = interceptBtn.MouseButton1Click:Connect(function()
+        interceptGlobal = not interceptGlobal
+        if not interceptGlobal then
+            for entry, rec in heldIntercepts do
+                rec.action = "original"
+                heldIntercepts[entry] = nil
+                updateRowBadge(entry)
+            end
+            holdBanner.Visible = false
+            updateRightVerticalLayout()
+        end
+        refreshTopBar()
+    end)
+
+    cons[#cons + 1] = clearBtn.MouseButton1Click:Connect(function()
+        local list = entriesByTab[activeTab]
+        for _, entry in list do
+            if heldIntercepts[entry] then
+                heldIntercepts[entry].action = "original"
+                heldIntercepts[entry] = nil
+            end
+            if entry.row then entry.row:Destroy() end
+        end
+        table.clear(list)
+        if selectedEntry and selectedEntry.tab == activeTab then
+            selectEntry(nil)
+        end
+        refreshTopBar()
+        refreshStreamVisibility()
+    end)
+
+    cons[#cons + 1] = resetBtn.MouseButton1Click:Connect(function()
+        table.clear(rules.block)
+        table.clear(rules.ignore)
+        table.clear(rules.hookArgs)
+        table.clear(rules.intercept)
+        interceptGlobal = false
+        for entry, rec in heldIntercepts do
+            rec.action = "original"
+            heldIntercepts[entry] = nil
+            updateRowBadge(entry)
+        end
+        holdBanner.Visible = false
+        updateRightVerticalLayout()
+        refreshTopBar()
+        refreshRulesView()
+        updateQuickRuleButtons()
+        shared:FlashButton(resetBtn, "Reset!")
+    end)
+
+    -- Quick target rule toggles
+    local function toggleRule(ruleMap, labelSuffix)
+        if not selectedEntry then return end
+        local key = selectedEntry.target or selectedEntry.host or selectedEntry.url
+        if not key then return end
+        if ruleMap[key] then
+            ruleMap[key] = nil
+        else
+            ruleMap[key] = {
+                label = selectedEntry.displayName .. (labelSuffix or ""),
+                kind = selectedEntry.tab,
+                target = key
+            }
+        end
+        refreshTopBar()
+        updateQuickRuleButtons()
+        if activeSubTab == "rules" then
+            refreshRulesView()
+        end
+    end
+
+    cons[#cons + 1] = qInterceptBtn.MouseButton1Click:Connect(function() toggleRule(rules.intercept) end)
+    cons[#cons + 1] = qBlockBtn.MouseButton1Click:Connect(function() toggleRule(rules.block) end)
+    cons[#cons + 1] = qIgnoreBtn.MouseButton1Click:Connect(function() toggleRule(rules.ignore) end)
+
+    -- Hold banner buttons
+    cons[#cons + 1] = fwdEditedBtn.MouseButton1Click:Connect(function() resolveHeldEntry("edited") end)
+    cons[#cons + 1] = fwdOrigBtn.MouseButton1Click:Connect(function() resolveHeldEntry("original") end)
+    cons[#cons + 1] = dropBtn.MouseButton1Click:Connect(function() resolveHeldEntry("drop") end)
+
+    -- Edit & Resend action bar
+    cons[#cons + 1] = sendBtn.MouseButton1Click:Connect(function()
+        if not selectedEntry then
+            setStatus("Select a captured entry first.", palette.amber)
+            return
+        end
+        local ok, parsed = compileEditorPayload(editCodeBox.Text)
+        if not ok then
+            setStatus(parsed, palette.danger)
+            return
+        end
+        shared:FlashButton(sendBtn, "Sent!", 0.65)
+        executeReplay(selectedEntry, parsed, repeatCounts[repeatIdx])
+    end)
+
+    cons[#cons + 1] = repeatBtn.MouseButton1Click:Connect(function()
+        repeatIdx = (repeatIdx % #repeatCounts) + 1
+        repeatBtn.Text = "x" .. tostring(repeatCounts[repeatIdx])
+    end)
+
+    local function applyPayloadHook(byName)
+        if not selectedEntry then return end
+        local key = byName and selectedEntry.nameKey or (selectedEntry.target or selectedEntry.host or selectedEntry.url)
+        if not key then return end
+
+        local ok, parsed = compileEditorPayload(editCodeBox.Text)
+        if not ok then
+            setStatus(parsed, palette.danger)
+            return
+        end
+
+        rules.hookArgs[key] = {
+            label = tostring(selectedEntry.displayName) .. (byName and " [Name]" or " [Obj]"),
+            kind = selectedEntry.tab,
+            target = key,
+            payload = parsed,
+            count = getMaxIndex(parsed, 0)
+        }
+        refreshTopBar()
+        if activeSubTab == "rules" then refreshRulesView() end
+        setStatus("Saved persistent arg/request hook for " .. tostring(selectedEntry.displayName), palette.green)
+    end
+
+    cons[#cons + 1] = hookObjBtn.MouseButton1Click:Connect(function()
+        applyPayloadHook(false)
+        shared:FlashButton(hookObjBtn, "Hooked!")
+    end)
+
+    cons[#cons + 1] = hookNameBtn.MouseButton1Click:Connect(function()
+        applyPayloadHook(true)
+        shared:FlashButton(hookNameBtn, "Hooked!")
+    end)
+
+    cons[#cons + 1] = resetEditBtn.MouseButton1Click:Connect(function()
+        if not selectedEntry then return end
+        selectedEntry.editedText = nil
+        editCodeBox.Text = buildEditablePayload(selectedEntry)
+        setStatus("Reverted editor to original captured payload.", palette.muted)
+    end)
+
+    -- Response pane controls
+    cons[#cons + 1] = respFormatBtn.MouseButton1Click:Connect(function()
+        responseRawMode = not responseRawMode
+        refreshResponsePane()
+    end)
+
+    cons[#cons + 1] = copyRespBtn.MouseButton1Click:Connect(function()
+        clipboard(respCodeBox.Text)
+        shared:FlashButton(copyRespBtn, "Copied!")
+    end)
+
+    -- Code pane controls
+    cons[#cons + 1] = copyCodeBtn.MouseButton1Click:Connect(function()
+        clipboard(genCodeBox.Text)
+        shared:FlashButton(copyCodeBtn, "Copied!")
+    end)
+
+    cons[#cons + 1] = copyPathBtn.MouseButton1Click:Connect(function()
+        if not selectedEntry then return end
+        if selectedEntry.tab == "http" then
+            clipboard(tostring(selectedEntry.url or ""))
+        elseif selectedEntry.target then
+            clipboard(shared.ToString.ToString(selectedEntry.target))
+        end
+        shared:FlashButton(copyPathBtn, "Copied!")
+    end)
+
+    cons[#cons + 1] = copyArgsBtn.MouseButton1Click:Connect(function()
+        if not selectedEntry then return end
+        if selectedEntry.tab == "http" then
+            clipboard(shared.ToString.ToString({ Url = selectedEntry.url, Method = selectedEntry.method, Headers = selectedEntry.headers, Body = selectedEntry.body }))
+        else
+            clipboard(shared.ToString.ToString(selectedEntry.args or { }))
+        end
+        shared:FlashButton(copyArgsBtn, "Copied!")
+    end)
+
+    cons[#cons + 1] = copyCallerBtn.MouseButton1Click:Connect(function()
+        if selectedEntry and selectedEntry.caller then
+            clipboard(shared.ToString.ToString(selectedEntry.caller))
+            shared:FlashButton(copyCallerBtn, "Copied!")
         end
     end)
 
-    cons[#cons + 1] = game:GetService("RunService").RenderStepped:Connect(function()
-        while #logStack > 0 do
-            task.spawn(appendLog)
+    cons[#cons + 1] = decompileBtn.MouseButton1Click:Connect(function()
+        if selectedEntry and selectedEntry.caller then
+            local dec = getfenv().decompile
+            genCodeBox.Text = "-- Caller: " .. shared.ToString.ToString(selectedEntry.caller) .. "\n"
+                .. (dec and dec(selectedEntry.caller) or "-- \"decompile\" is not available in this executor")
+            switchSubTab("code")
+        else
+            setStatus("No caller script captured for this entry.", palette.amber)
         end
     end)
 
-    local function addLogToStack(event, from, args, caller, got)
-        local name = event.Name or tostring(event)
-        if #name > 13 then
-            name = name:sub(1, 11) .. "..."
-        end
-
-        append(logStack, name, event, from, args, caller or false, got or false)
-    end
-
-    local checkcaller = getfenv().checkcaller or function()
-        return true
-    end
-
-    local caller
+    -- =========================================================
+    -- UNIFIED HOOK ENGINE (Remotes + Bindables + HTTP)
+    -- =========================================================
+    local checkcaller = getfenv().checkcaller or function() return false end
     local getcaller = getfenv().getcallingscript
+    local cachedCaller = nil
 
-    local function callcheck()
-        local caller = checkcaller()
-        if settings.Log_executor_function_calls == 1 and not caller or settings.Log_executor_function_calls == 2 or settings.Log_executor_function_calls == 3 and caller then
+    local function shouldLogCall()
+        if replayingDepth > 0 then return false end
+        local isExec = checkcaller()
+        if settings.Log_executor_function_calls == 1 and not isExec then
+            return true
+        elseif settings.Log_executor_function_calls == 2 then
+            return true
+        elseif settings.Log_executor_function_calls == 3 and isExec then
             return true
         end
-
         return false
     end
 
+    local function handleOutgoingInstanceCall(old, self, tab, methodName, expectsResponse, ...)
+        local cllr = cachedCaller
+        cachedCaller = nil
+
+        if typeof(self) ~= "Instance" then
+            return old(self, ...)
+        end
+
+        local args, argCount = packArgs(...)
+        local nameKey = self.Name
+        local hookedRule = (replayingDepth == 0) and getTargetHook(self, nameKey) or nil
+        if hookedRule and typeof(hookedRule.payload) == "table" then
+            for idx, val in hookedRule.payload do
+                args[idx] = val
+            end
+            argCount = math.max(argCount, hookedRule.count or 0)
+        end
+
+        local blocked = (replayingDepth == 0) and isTargetBlocked(self, nameKey)
+        local shouldHold = (replayingDepth == 0) and not blocked and alive and isTargetIntercepted(self, nameKey) and shouldLogCall()
+        local interceptRec = shouldHold and shared:AddObject({ action = nil }) or nil
+        local responseHolder = expectsResponse and shared:AddObject({ done = false }) or nil
+
+        if shouldLogCall() or shouldHold then
+            local isFn = methodName == "InvokeServer" or methodName == "Invoke"
+            local accent = tab == "remotes"
+                and (isFn and palette.purple or (self.ClassName == "UnreliableRemoteEvent" and palette.orange or palette.amber))
+                or (isFn and palette.purple or palette.amber)
+            local tagTxt = tab == "remotes" and "OUT" or (isFn and "FN" or "EVT")
+            local tagClr = tab == "remotes" and palette.accent or accent
+
+            pushToQueue({
+                tab = tab,
+                direction = "out",
+                target = self,
+                className = self.ClassName,
+                method = methodName,
+                displayName = self.Name,
+                nameKey = nameKey,
+                fullPath = self:GetFullName(),
+                args = args,
+                argCount = argCount,
+                caller = cllr or (getcaller and getcaller()) or nil,
+                expectsResponse = expectsResponse and not blocked,
+                responseHolder = responseHolder,
+                blocked = blocked,
+                hooked = hookedRule ~= nil,
+                interceptRecord = interceptRec,
+                accentColor = accent,
+                tagColor = tagClr,
+                tagText = tagTxt
+            })
+        end
+
+        if interceptRec then
+            while alive and interceptRec.action == nil do
+                task.wait(0.02)
+            end
+            if interceptRec.action == "drop" then
+                if responseHolder then
+                    responseHolder.err = "Dropped by interceptor"
+                    responseHolder.done = true
+                end
+                return nil
+            elseif interceptRec.action == "edited" and typeof(interceptRec.edited) == "table" then
+                args = interceptRec.edited
+                argCount = interceptRec.editedCount or getMaxIndex(args, 0)
+            end
+        end
+
+        if blocked then
+            return nil
+        end
+
+        if expectsResponse then
+            local t0 = os.clock()
+            local resValues, resCount = packArgs(old(self, unpack(args, 1, argCount)))
+            if responseHolder then
+                responseHolder.values = resValues
+                responseHolder.count = resCount
+                responseHolder.latencyMs = math.floor((os.clock() - t0) * 1000 + 0.5)
+                responseHolder.done = true
+            end
+            return unpack(resValues, 1, resCount)
+        else
+            return old(self, unpack(args, 1, argCount))
+        end
+    end
+
+    local function handleHttpRequest(old, options, funcName)
+        if typeof(options) ~= "table" then
+            return old(options)
+        end
+
+        local rawUrl = tostring(options.Url or "")
+        local method = tostring(options.Method or "GET"):upper()
+        local protocol, host, shortHost = parseUrl(rawUrl)
+
+        local reqOpts = {
+            Url = options.Url,
+            Method = options.Method or "GET",
+            Headers = options.Headers,
+            Body = options.Body
+        }
+
+        local hookedRule = (replayingDepth == 0) and getTargetHook(host, shortHost) or nil
+        if hookedRule and typeof(hookedRule.payload) == "table" then
+            for k, v in hookedRule.payload do
+                reqOpts[k] = v
+            end
+            rawUrl = tostring(reqOpts.Url or rawUrl)
+            method = tostring(reqOpts.Method or method):upper()
+        end
+
+        local blocked = (replayingDepth == 0) and isTargetBlocked(host, shortHost)
+        local shouldHold = (replayingDepth == 0) and not blocked and alive and isTargetIntercepted(host, shortHost)
+        local interceptRec = shouldHold and shared:AddObject({ action = nil }) or nil
+        local responseHolder = shared:AddObject({ done = false })
+
+        if replayingDepth == 0 then
+            local mColor = methodColors[method] or palette.purple
+            pushToQueue({
+                tab = "http",
+                direction = "out",
+                target = nil,
+                className = "HTTP",
+                method = method,
+                displayName = shortHost,
+                nameKey = shortHost,
+                fullPath = rawUrl,
+                url = rawUrl,
+                host = host,
+                shortHost = shortHost,
+                protocol = protocol,
+                funcName = funcName or "request",
+                headers = reqOpts.Headers,
+                body = reqOpts.Body,
+                expectsResponse = not blocked,
+                responseHolder = responseHolder,
+                blocked = blocked,
+                hooked = hookedRule ~= nil,
+                interceptRecord = interceptRec,
+                accentColor = mColor,
+                tagColor = mColor,
+                tagText = truncate(method, 4)
+            })
+        end
+
+        if interceptRec then
+            while alive and interceptRec.action == nil do
+                task.wait(0.02)
+            end
+            if interceptRec.action == "drop" then
+                responseHolder.err = "Dropped by interceptor"
+                responseHolder.done = true
+                return { Success = false, StatusCode = 0, StatusMessage = "Dropped by Keta-m1n3r", Headers = { }, Body = "" }
+            elseif interceptRec.action == "edited" and typeof(interceptRec.edited) == "table" then
+                for k, v in interceptRec.edited do
+                    reqOpts[k] = v
+                end
+            end
+        end
+
+        if blocked then
+            return { Success = false, StatusCode = 403, StatusMessage = "Blocked by Keta-m1n3r", Headers = { }, Body = "" }
+        end
+
+        local t0 = os.clock()
+        local res = old(reqOpts)
+        responseHolder.data = res
+        responseHolder.latencyMs = math.floor((os.clock() - t0) * 1000 + 0.5)
+        responseHolder.done = true
+        return res
+    end
+
+    -- Incoming Remotes (Server -> Client) + Fallback Bindables
     task.spawn(function()
         local setUp = shared:AddObject({ })
         local getcb = getfenv().getcallbackvalue
 
-        local function setup(instance: Instance)
+        local function setupInstance(instance)
             if not instance or setUp[instance] then return end
             setUp[instance] = true
 
             if instance:IsA("RemoteEvent") or instance:IsA("UnreliableRemoteEvent") then
                 cons[#cons + 1] = instance.OnClientEvent:Connect(function(...)
-                    if settings.Log_executor_function_calls <= 2 then
-                        addLogToStack(instance, true, shared:AddObject({ ... }), nil, nil)
-                    end
+                    if replayingDepth > 0 or settings.Log_executor_function_calls > 2 then return end
+                    local args, argCount = packArgs(...)
+                    pushToQueue({
+                        tab = "remotes",
+                        direction = "in",
+                        target = instance,
+                        className = instance.ClassName,
+                        method = "OnClientEvent",
+                        displayName = instance.Name,
+                        nameKey = instance.Name,
+                        fullPath = instance:GetFullName(),
+                        args = args,
+                        argCount = argCount,
+                        expectsResponse = false,
+                        accentColor = instance:IsA("UnreliableRemoteEvent") and palette.orange or palette.cyan,
+                        tagColor = palette.cyan,
+                        tagText = "IN"
+                    })
                 end)
-            elseif instance:IsA("RemoteFunction") and getcb then
-                local success, value = pcall(getcb, instance, "OnClientInvoke")
-                if success and typeof(value) == "function" then
+            elseif instance:IsA("RemoteFunction") and getcb and hooksAvailable then
+                local ok, value = pcall(getcb, instance, "OnClientInvoke")
+                if ok and typeof(value) == "function" then
                     hooks.HookFunction(value, function(old, ...)
-                        if settings.Log_executor_function_calls <= 2 then
-                            local got = shared:AddObject({ })
-
-                            addLogToStack(instance, true, shared:AddObject({ ... }), nil, got)
-                            append(got, { old(...) })
-
-                            return unpack(got[1])
-                        else
-                            return old(...)
+                        if replayingDepth == 0 and settings.Log_executor_function_calls <= 2 then
+                            local args, argCount = packArgs(...)
+                            local responseHolder = shared:AddObject({ done = false })
+                            pushToQueue({
+                                tab = "remotes",
+                                direction = "in",
+                                target = instance,
+                                className = instance.ClassName,
+                                method = "OnClientInvoke",
+                                displayName = instance.Name,
+                                nameKey = instance.Name,
+                                fullPath = instance:GetFullName(),
+                                args = args,
+                                argCount = argCount,
+                                expectsResponse = true,
+                                responseHolder = responseHolder,
+                                accentColor = palette.purple,
+                                tagColor = palette.cyan,
+                                tagText = "IN"
+                            })
+                            local t0 = os.clock()
+                            local resValues, resCount = packArgs(old(...))
+                            responseHolder.values = resValues
+                            responseHolder.count = resCount
+                            responseHolder.latencyMs = math.floor((os.clock() - t0) * 1000 + 0.5)
+                            responseHolder.done = true
+                            return unpack(resValues, 1, resCount)
                         end
+                        return old(...)
                     end)
                 end
+            elseif not hooksAvailable and instance:IsA("BindableEvent") then
+                cons[#cons + 1] = instance.Event:Connect(function(...)
+                    if replayingDepth > 0 then return end
+                    if settings.Log_executor_function_calls == 2 or (instance:IsDescendantOf(ui) and settings.Log_executor_function_calls == 3) or (not instance:IsDescendantOf(ui) and settings.Log_executor_function_calls == 1) then
+                        local args, argCount = packArgs(...)
+                        pushToQueue({
+                            tab = "events",
+                            direction = "out",
+                            target = instance,
+                            className = instance.ClassName,
+                            method = "Fire",
+                            displayName = instance.Name,
+                            nameKey = instance.Name,
+                            fullPath = instance:GetFullName(),
+                            args = args,
+                            argCount = argCount,
+                            expectsResponse = false,
+                            accentColor = palette.amber,
+                            tagColor = palette.amber,
+                            tagText = "EVT"
+                        })
+                    end
+                end)
             end
         end
 
         if getfenv().getinstances then
-            for _, v in getfenv().getinstances() do
-                task.spawn(setup, v)
-            end
+            for _, v in getfenv().getinstances() do task.spawn(setupInstance, v) end
         end
         if getfenv().getnilinstances then
-            for _, v in getfenv().getnilinstances() do
-                task.spawn(setup, v)
-            end
+            for _, v in getfenv().getnilinstances() do task.spawn(setupInstance, v) end
         end
-
-        for _, v in game:GetDescendants() do
-            task.spawn(setup, v)
-        end
-        cons[#cons + 1] = game.DescendantAdded:Connect(setup)
+        for _, v in game:GetDescendants() do task.spawn(setupInstance, v) end
+        cons[#cons + 1] = game.DescendantAdded:Connect(setupInstance)
     end)
 
+    -- Outgoing Hooks (Single unified __namecall + method hooks!)
     if hooksAvailable then
-        cons[#cons + 1] = page.Buttons.From.MouseButton1Click:Connect(function()
-            ptype = false
-            update()
-        end)
-        cons[#cons + 1] = page.Buttons.To.MouseButton1Click:Connect(function()
-            ptype = true
-            update()
-        end)
-
         task.spawn(function()
             local fireServer = hooks.HookFunction(Instance.new("RemoteEvent").FireServer, function(old, self, ...)
-                local cllr = caller
-                caller = nil
-
                 if typeof(self) ~= "Instance" or self.ClassName ~= "RemoteEvent" then
                     return old(self, ...)
                 end
-
-                local args = shared:AddObject({ ... })
-                local newArgs = hookArgs[self] or hookArgs[self.Name]
-                if newArgs then
-                    local max = 0
-                    for idx, val in newArgs do
-                        args[idx] = val
-                    end
-                end
-
-                if callcheck() then
-                    addLogToStack(self, false, args, cllr or getcaller(), nil)
-                end; if block[self] or block[self.Name] then return end
-
-                return old(self, unpack(args))
+                return handleOutgoingInstanceCall(old, self, "remotes", "FireServer", false, ...)
             end)
 
-            local fireServer2 = hooks.HookFunction(Instance.new("UnreliableRemoteEvent").FireServer, function(old, self, ...)
-                local cllr = caller
-                caller = nil
-
+            local fireUnreliable = hooks.HookFunction(Instance.new("UnreliableRemoteEvent").FireServer, function(old, self, ...)
                 if typeof(self) ~= "Instance" or self.ClassName ~= "UnreliableRemoteEvent" then
                     return old(self, ...)
                 end
-
-                local args = shared:AddObject({ ... })
-                local newArgs = hookArgs[self] or hookArgs[self.Name]
-                if newArgs then
-                    local max = 0
-                    for idx, val in newArgs do
-                        args[idx] = val
-                    end
-                end
-
-                if callcheck() then
-                    addLogToStack(self, false, args, cllr or getcaller(), nil)
-                end; if block[self] or block[self.Name] then return end
-
-                return old(self, unpack(args))
+                return handleOutgoingInstanceCall(old, self, "remotes", "FireServer", false, ...)
             end)
 
             local invokeServer = hooks.HookFunction(Instance.new("RemoteFunction").InvokeServer, function(old, self, ...)
-                local cllr = caller
-                caller = nil
-
                 if typeof(self) ~= "Instance" or self.ClassName ~= "RemoteFunction" then
                     return old(self, ...)
                 end
-
-                local args = shared:AddObject({ ... })
-                local newArgs = hookArgs[self] or hookArgs[self.Name]
-                if newArgs then
-                    local max = 0
-                    for idx, val in newArgs do
-                        args[idx] = val
-                    end
-                end
-
-                if not block[self] and not block[self.Name] then
-                    local got = shared:AddObject({ })
-                    if callcheck() then
-                        addLogToStack(self, false, args, cllr or getcaller(), got)
-                    end
-
-                    append(got, { old(self, unpack(args)) })
-
-                    return unpack(got[1])
-                else
-                    if callcheck() then
-                        addLogToStack(self, false, args, cllr or getcaller(), nil)
-                    end
-                end
+                return handleOutgoingInstanceCall(old, self, "remotes", "InvokeServer", true, ...)
             end)
+
+            local bindableFire = hooks.HookFunction(Instance.new("BindableEvent").Fire, function(old, self, ...)
+                if typeof(self) ~= "Instance" or self.ClassName ~= "BindableEvent" then
+                    return old(self, ...)
+                end
+                return handleOutgoingInstanceCall(old, self, "events", "Fire", false, ...)
+            end)
+
+            local bindableInvoke = hooks.HookFunction(Instance.new("BindableFunction").Invoke, function(old, self, ...)
+                if typeof(self) ~= "Instance" or self.ClassName ~= "BindableFunction" then
+                    return old(self, ...)
+                end
+                return handleOutgoingInstanceCall(old, self, "events", "Invoke", true, ...)
+            end)
+
+            if type(genv.request) == "function" then
+                hooks.HookFunction(genv.request, function(old, options)
+                    return handleHttpRequest(old, options, "request")
+                end)
+            end
 
             local getnamecall = getfenv().getnamecallmethod
             hooks.HookMetaMethod("__namecall", function(old, self, ...)
@@ -12676,231 +13890,109 @@ return function(shared, page)
                     return old(self, ...)
                 end
 
-                local method = getnamecall()
+                local method = getnamecall():gsub("\0", "")
                 method = method:sub(1, 1):upper() .. method:sub(2)
 
                 if getcaller then
-                    caller = getcaller()
+                    cachedCaller = getcaller()
                 end
 
-                if method == "FireServer" and self.ClassName == "RemoteEvent" then
+                local cls = self.ClassName
+                if method == "FireServer" and cls == "RemoteEvent" then
                     return fireServer(self, ...)
-                elseif method == "FireServer" and self.ClassName == "UnreliableRemoteEvent" then
-                    return fireServer2(self, ...)
-                elseif method == "InvokeServer" and self.ClassName == "RemoteFunction" then
+                elseif method == "FireServer" and cls == "UnreliableRemoteEvent" then
+                    return fireUnreliable(self, ...)
+                elseif method == "InvokeServer" and cls == "RemoteFunction" then
                     return invokeServer(self, ...)
+                elseif method == "Fire" and cls == "BindableEvent" then
+                    return bindableFire(self, ...)
+                elseif method == "Invoke" and cls == "BindableFunction" then
+                    return bindableInvoke(self, ...)
+                elseif self == game and (method == "HttpGet" or method == "HttpGetAsync") then
+                    local rawUrl = tostring(select(1, ...) or "")
+                    local protocol, host, shortHost = parseUrl(rawUrl)
+                    local responseHolder = shared:AddObject({ done = false })
+                    if replayingDepth == 0 then
+                        pushToQueue({
+                            tab = "http",
+                            direction = "out",
+                            className = "HTTP",
+                            method = "GET",
+                            displayName = shortHost,
+                            nameKey = shortHost,
+                            fullPath = rawUrl,
+                            url = rawUrl,
+                            host = host,
+                            shortHost = shortHost,
+                            protocol = protocol,
+                            funcName = "game:" .. method,
+                            headers = select(3, ...),
+                            body = nil,
+                            expectsResponse = true,
+                            responseHolder = responseHolder,
+                            accentColor = methodColors.GET,
+                            tagColor = methodColors.GET,
+                            tagText = "GET"
+                        })
+                    end
+                    local t0 = os.clock()
+                    local res = old(self, ...)
+                    responseHolder.data = res
+                    responseHolder.latencyMs = math.floor((os.clock() - t0) * 1000 + 0.5)
+                    responseHolder.done = true
+                    return res
+                elseif self == game and (method == "HttpPost" or method == "HttpPostAsync") then
+                    local rawUrl = tostring(select(1, ...) or "")
+                    local protocol, host, shortHost = parseUrl(rawUrl)
+                    local responseHolder = shared:AddObject({ done = false })
+                    if replayingDepth == 0 then
+                        pushToQueue({
+                            tab = "http",
+                            direction = "out",
+                            className = "HTTP",
+                            method = "POST",
+                            displayName = shortHost,
+                            nameKey = shortHost,
+                            fullPath = rawUrl,
+                            url = rawUrl,
+                            host = host,
+                            shortHost = shortHost,
+                            protocol = protocol,
+                            funcName = "game:" .. method,
+                            headers = select(5, ...),
+                            body = select(2, ...),
+                            expectsResponse = true,
+                            responseHolder = responseHolder,
+                            accentColor = methodColors.POST,
+                            tagColor = methodColors.POST,
+                            tagText = "POST"
+                        })
+                    end
+                    local t0 = os.clock()
+                    local res = old(self, ...)
+                    responseHolder.data = res
+                    responseHolder.latencyMs = math.floor((os.clock() - t0) * 1000 + 0.5)
+                    responseHolder.done = true
+                    return res
                 end
 
                 return old(self, ...)
             end)
         end)
-    else
-        page.Buttons.To.Label.Text = "Outgoing [Unavailable]"
+    elseif type(genv.request) == "function" then
+        local originalReq = genv.request
+        genv.request = function(options)
+            return handleHttpRequest(originalReq, options, "request")
+        end
+        cons[#cons + 1] = shared.OnCloseEvent.Event:Connect(function()
+            genv.request = originalReq
+        end)
     end
 
-    local button = page.Contents.Buttons.Button
-    button.Visible = false
-
-    local function addButton(text, callback)
-        local button = button:Clone()
-        button.Parent = page.Contents.Buttons
-        button.Visible = true
-        button.Name = text
-
-        if typeof(text) == "string" and text ~= "" then
-            shared:AddButton(button)
-
-            button.Separator:Destroy()
-            button.Contents.Label.Text = text
-            cons[#cons + 1] = button.MouseButton1Click:Connect(function()
-                callback(button)
-            end)
-        else
-            button.Contents:Destroy()
-            button.Separator.Visible = true
-        end
-
-        return button
-    end
-
-    local clipboard = shared.Clipboard
-    addButton("Copy code to clipboard", function(btn)
-        clipboard(codeBox.Text)
-        shared:FlashButton(btn, "Copied!")
-    end)
-    addButton("Copy path to clipboard", function(btn)
-        if selection[1] then
-            clipboard(shared.ToString.ToString(selection[1]))
-            shared:FlashButton(btn, "Copied!")
-        end
-    end)
-    addButton("Copy args to clipboard", function(btn)
-        if selection[1] then
-            clipboard(shared.ToString.ToString(selection[3]))
-            shared:FlashButton(btn, "Copied!")
-        end
-    end)
-    addButton("Copy result to clipboard", function(btn)
-        if selection[4] and selection[4][1] then
-            clipboard(shared.ToString.ToString(selection[4][1]))
-            shared:FlashButton(btn, "Copied!")
-        end
-    end)
-    addButton("Copy caller to clipboard", function(btn)
-        if selection[5] then
-            clipboard(shared.ToString.ToString(selection[5]))
-            shared:FlashButton(btn, "Copied!")
-        end
-    end)
-    addButton("Run code", function()
-        if selection[1] then
-            if not selection[2] then
-                if selection[1]:IsA("RemoteFunction") then
-                    selection[1]:InvokeServer(unpack(selection[3]))
-                else
-                    selection[1]:FireServer(unpack(selection[3]))
-                end
-            else
-                if selection[1]:IsA("RemoteFunction") then
-                    local getcb = getfenv().getcallbackvalue
-                    if getcb then
-                        local ok, cb = pcall(getcb, selection[1], "OnClientInvoke")
-                        if ok and typeof(cb) == "function" then
-                            cb(unpack(selection[3]))
-                        end
-                    end
-                else
-                    local fs = getfenv().firesignal
-                    if fs then
-                        fs(selection[1].OnClientEvent, unpack(selection[3]))
-                    end
-                end
-            end
-        end
-    end)
-
-    addButton("Block remote [Object]", function()
-        if selection[1] then
-            block[selection[1]] = true
-        end
-    end)
-    addButton("Block remote [Name]", function()
-        if selection[1] then
-            block[selection[1].Name] = true
-        end
-    end)
-
-    addButton("Clear logs", function()
-        for _, log in logs.From do
-            log:Destroy()
-        end
-
-        for _, log in logs.To do
-            log:Destroy()
-        end
-
-        table.clear(logs.From)
-        table.clear(logs.To)
-    end)
-
-    addButton("Pause logging", function(btn)
-        paused = not paused
-        btn.Contents.Label.Text = paused and "Resume logging" or "Pause logging"
-    end)
-
-    addButton("Reset blocks / ignores", function(btn)
-        table.clear(block)
-        table.clear(ignore)
-        table.clear(hookArgs)
-        shared:FlashButton(btn, "Reset!")
-    end)
-
-    addButton("Ignore remote [Object]", function()
-        if selection[1] then
-            ignore[selection[1]] = true
-        end
-    end)
-    addButton("Ignore remote [Name]", function()
-        if selection[1] then
-            ignore[selection[1].Name] = true
-        end
-    end)
-
-    addButton("Decompile", function()
-        if selection[5] then
-            local dec = getfenv().decompile
-            codeBox.Text = "local script = " .. shared.ToString.ToString(selection[5]) .. "\n" .. (dec and dec(selection[5]) or "-- \"decompile\" is not available in this executor")
-        end
-    end)
-
-    local hooking = shared:AddObject({ false })
-    addButton("Hook args [Object]", function(button)
-        if hooking[1] and hooking[1] ~= button.Name then return end
-
-        if not hooking[1] and selection[1] then
-            hooking[1] = button.Name
-            hooking[2] = selection[1]
-            hooking[3] = codeBox.Text
-
-            button.Contents.Label.Text = "HOOK"
-            codeBox.Text = "return " .. shared.ToString.ToString(selection[3], -1)
-        elseif hooking[1] then
-            button.Contents.Label.Text = button.Name
-
-            local su, func = pcall(loadstring, codeBox.Text)
-            if su then
-                local s, hookedResult = pcall(func)
-                if typeof(hookedResult) == "table" then
-                    hookArgs[hooking[2]] = hookedResult
-                else
-                    hookArgs[hooking[2]] = nil
-                end
-            else
-                hookArgs[hooking[2]] = nil
-            end
-
-            codeBox.Text = hooking[3]
-
-            hooking[1] = false
-            hooking[2] = nil
-            hooking[3] = nil
-        end
-    end)
-
-    addButton("Hook args [Name]", function(button)
-        if hooking[1] and hooking[1] ~= button.Name then return end
-
-        if not hooking[1] and selection[1] then
-            hooking[1] = button.Name
-            hooking[2] = selection[1]
-            hooking[3] = codeBox.Text
-
-            button.Contents.Label.Text = "HOOK"
-            codeBox.Text = "return " .. shared.ToString.ToString(selection[3], -1)
-        elseif hooking[1] then
-            button.Contents.Label.Text = button.Name
-
-            local su, func = pcall(loadstring, codeBox.Text)
-            if su then
-                local s, hookedResult = pcall(func)
-                if typeof(hookedResult) == "table" then
-                    hookArgs[hooking[2].Name] = hookedResult
-                else
-                    hookArgs[hooking[2].Name] = nil
-                end
-            else
-                hookArgs[hooking[2].Name] = nil
-            end
-
-            codeBox.Text = hooking[3]
-
-            hooking[1] = false
-            hooking[2] = nil
-            hooking[3] = nil
-        end
-    end)
-
-    addButton("return nil = unhook", pcall)
+    -- Initial paint
+    refreshTopBar()
+    switchSubTab("edit")
+    refreshStreamVisibility()
 end
     end;
 
@@ -13282,6 +14374,28 @@ script.Parent.Main.TopbarZone.Title.Text = "Keta-m1n3r"
 local tweens = { }
 local tweenService = game:GetService("TweenService")
 local switchPage
+
+-- Consolidate RSpy / ESpy / HTTPSpy into a single unified Inspector sidebar entry
+do
+    local list = script.Parent.Main.Contents.Buttons.Holder.List
+    local pages = script.Parent.Main.Contents.Pages
+
+    local rspyBtn = list:FindFirstChild("RSpy")
+    if rspyBtn and rspyBtn:FindFirstChild("Cut") and rspyBtn.Cut:FindFirstChild("Label") then
+        rspyBtn.Cut.Label.Text = "Inspector"
+    end
+
+    for _, legacyName in { "ESpy", "HTTPSpy" } do
+        local legacyBtn = list:FindFirstChild(legacyName)
+        if legacyBtn then
+            legacyBtn:Destroy()
+        end
+        local legacyPage = pages:FindFirstChild(legacyName)
+        if legacyPage then
+            legacyPage.Visible = false
+        end
+    end
+end
 
 -- Register dedicated AssetExporter page and sidebar button
 do

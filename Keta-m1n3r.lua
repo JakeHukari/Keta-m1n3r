@@ -7948,7 +7948,8 @@ return {
     { "1.0", "Ketamine was released as CSpy (Cherry's Spy), having simple settings, remote & event spy." },
     { "1.1", "CSpy been renamed to Ketamine, added Script scanner & http spy." },
     { "1.2", "Fixed lags who been caused by Script scanner & improved it's speed, added ability to hook arguments in remote & event spies." },
-    { "1.3", "Added changelogs, fixed http spy error (not fatal) on bad executors, added memory scanner. <b>Now unavailable pages such as memory scanner not visible on unsupported executors.</b>" }
+    { "1.3", "Added changelogs, fixed http spy error (not fatal) on bad executors, added memory scanner. <b>Now unavailable pages such as memory scanner not visible on unsupported executors.</b>" },
+    { "2.0", "Community Revamp: modernized dark IDE UI/UX, quick minimize floating pill (Ctrl toggle), Script Scanner exporter, dedicated Asset Explorer & Exporter (Workspace/Storage scopes + attribute presets), spy pause/reset/replay controls, and major bug/leak fixes." }
 }
     end;
 
@@ -9795,20 +9796,22 @@ local shared = {
         local cont = button.Contents
         local source = cont.BackgroundTransparency
         local In = false
+        local ts = game:GetService("TweenService")
+        local quick = TweenInfo.new(0.12, Enum.EasingStyle.Quad, Enum.EasingDirection.Out)
 
         button.MouseEnter:Connect(function()
             In = true
-            cont.BackgroundTransparency = source + 0.025
+            ts:Create(cont, quick, { BackgroundTransparency = math.max(0, source - 0.04) }):Play()
         end)
         button.MouseLeave:Connect(function()
             In = false
-            cont.BackgroundTransparency = source
+            ts:Create(cont, quick, { BackgroundTransparency = source }):Play()
         end)
         button.MouseButton1Down:Connect(function()
-            cont.BackgroundTransparency = source - 0.05
+            ts:Create(cont, quick, { BackgroundTransparency = math.max(0, source - 0.08) }):Play()
         end)
         button.MouseButton1Up:Connect(function()
-            cont.BackgroundTransparency = source + (In and 0.025 or 0)
+            ts:Create(cont, quick, { BackgroundTransparency = In and math.max(0, source - 0.04) or source }):Play()
         end)
 
         return button
@@ -14580,12 +14583,150 @@ do
     end
 end
 
+local navAccents = { }
+local navButtons = { }
+local themePalette = {
+    bg = Color3.fromRGB(13, 15, 20),
+    topbar = Color3.fromRGB(18, 21, 28),
+    sidebar = Color3.fromRGB(16, 19, 25),
+    surface = Color3.fromRGB(22, 26, 35),
+    border = Color3.fromRGB(42, 48, 62),
+    divider = Color3.fromRGB(36, 42, 56),
+    accent = Color3.fromRGB(56, 189, 248),
+    textPrimary = Color3.fromRGB(238, 242, 248),
+    textMuted = Color3.fromRGB(152, 162, 180),
+    danger = Color3.fromRGB(220, 62, 75)
+}
+
+-- Modern Dark IDE chrome & surface pass
+do
+    local mainFrame = script.Parent.Main
+    mainFrame.BackgroundColor3 = themePalette.bg
+
+    local mainStroke = mainFrame:FindFirstChildOfClass("UIStroke") or Instance.new("UIStroke")
+    mainStroke.ApplyStrokeMode = Enum.ApplyStrokeMode.Border
+    mainStroke.Color = themePalette.border
+    mainStroke.Thickness = 1
+    mainStroke.Transparency = 0.2
+    mainStroke.Parent = mainFrame
+
+    local topbar = mainFrame.TopbarZone
+    topbar.BackgroundColor3 = themePalette.topbar
+    topbar.BackgroundTransparency = 0.15
+    if topbar:FindFirstChild("Title") then
+        topbar.Title.TextColor3 = themePalette.textPrimary
+        topbar.Title.FontFace = Font.new("rbxasset://fonts/families/Ubuntu.json", Enum.FontWeight.Bold, Enum.FontStyle.Normal, false)
+    end
+    if topbar:FindFirstChild("Separator") then
+        topbar.Separator.BackgroundColor3 = themePalette.divider
+        topbar.Separator.BackgroundTransparency = 0.2
+    end
+
+    -- Subtle hotkey hint pill in topbar
+    if not topbar:FindFirstChild("HotkeyHint") then
+        local hint = Instance.new("TextLabel")
+        hint.Name = "HotkeyHint"
+        hint.Parent = topbar
+        hint.AnchorPoint = Vector2.new(1, 0.5)
+        hint.Position = UDim2.new(0.86, 0, 0.5, 0)
+        hint.Size = UDim2.new(0.15, 0, 0.52, 0)
+        hint.BackgroundColor3 = themePalette.surface
+        hint.BackgroundTransparency = 0.25
+        hint.BorderSizePixel = 0
+        hint.Text = "Ctrl: Toggle"
+        hint.TextColor3 = themePalette.textMuted
+        hint.TextScaled = true
+        hint.FontFace = Font.new("rbxasset://fonts/families/Ubuntu.json", Enum.FontWeight.Medium, Enum.FontStyle.Normal, false)
+
+        local hc = Instance.new("UICorner")
+        hc.CornerRadius = UDim.new(0.3, 0)
+        hc.Parent = hint
+
+        local hs = Instance.new("UIStroke")
+        hs.ApplyStrokeMode = Enum.ApplyStrokeMode.Border
+        hs.Color = themePalette.border
+        hs.Thickness = 1
+        hs.Transparency = 0.45
+        hs.Parent = hint
+
+        local hp = Instance.new("UIPadding")
+        hp.PaddingTop = UDim.new(0.16, 0)
+        hp.PaddingBottom = UDim.new(0.16, 0)
+        hp.PaddingLeft = UDim.new(0.08, 0)
+        hp.PaddingRight = UDim.new(0.08, 0)
+        hp.Parent = hint
+    end
+
+    -- Window control hover micro-interactions
+    local quickInfo = TweenInfo.new(0.14, Enum.EasingStyle.Quad, Enum.EasingDirection.Out)
+    local minBtn = topbar.Buttons:FindFirstChild("Minimize")
+    local closeBtn = topbar.Buttons:FindFirstChild("Close")
+    if minBtn then
+        minBtn.BackgroundColor3 = themePalette.surface
+        cons[#cons + 1] = minBtn.MouseEnter:Connect(function()
+            tweenService:Create(minBtn, quickInfo, { BackgroundTransparency = 0.35 }):Play()
+        end)
+        cons[#cons + 1] = minBtn.MouseLeave:Connect(function()
+            tweenService:Create(minBtn, quickInfo, { BackgroundTransparency = 1 }):Play()
+        end)
+    end
+    if closeBtn then
+        closeBtn.BackgroundColor3 = themePalette.danger
+        cons[#cons + 1] = closeBtn.MouseEnter:Connect(function()
+            tweenService:Create(closeBtn, quickInfo, { BackgroundTransparency = 0.2 }):Play()
+        end)
+        cons[#cons + 1] = closeBtn.MouseLeave:Connect(function()
+            tweenService:Create(closeBtn, quickInfo, { BackgroundTransparency = 1 }):Play()
+        end)
+    end
+
+    -- Side rail surface + global divider/scrollbar polish
+    local sideRail = mainFrame.Contents.Buttons
+    sideRail.BackgroundColor3 = themePalette.sidebar
+    sideRail.BackgroundTransparency = 0.25
+
+    for _, desc in mainFrame:GetDescendants() do
+        if desc:IsA("UIStroke") and desc ~= mainStroke then
+            if desc.Color == Color3.new(0.294118, 0.294118, 0.294118) then
+                desc.Color = themePalette.border
+            end
+        elseif desc:IsA("Frame") and desc.Name == "Separator" then
+            desc.BackgroundColor3 = themePalette.divider
+        elseif desc:IsA("ScrollingFrame") then
+            if desc.ScrollBarThickness == 0 then
+                desc.ScrollBarThickness = 3
+            end
+            desc.ScrollBarImageColor3 = themePalette.border
+            desc.ScrollBarImageTransparency = 0.25
+        end
+    end
+end
+
 for i, v in script.Parent.Main.Contents.Buttons.Holder.List:GetChildren() do
     if v and v:IsA("TextButton") then
+        v.BackgroundColor3 = themePalette.surface
         tweens[v.Name] = {
-            tweenService:Create(v, TweenInfo.new(0.35), {BackgroundTransparency = 0.95}),
-            tweenService:Create(v, TweenInfo.new(0.35), {BackgroundTransparency = 1})
+            tweenService:Create(v, TweenInfo.new(0.18, Enum.EasingStyle.Quad, Enum.EasingDirection.Out), { BackgroundTransparency = 0.35 }),
+            tweenService:Create(v, TweenInfo.new(0.18, Enum.EasingStyle.Quad, Enum.EasingDirection.Out), { BackgroundTransparency = 1 })
         }
+
+        local bar = Instance.new("Frame")
+        bar.Name = "ActiveAccent"
+        bar.Parent = v
+        bar.AnchorPoint = Vector2.new(0, 0.5)
+        bar.Position = UDim2.new(0, 0, 0.5, 0)
+        bar.Size = UDim2.new(0, 3, 0.58, 0)
+        bar.BackgroundColor3 = themePalette.accent
+        bar.BackgroundTransparency = 1
+        bar.BorderSizePixel = 0
+        bar.ZIndex = 3
+
+        local bc = Instance.new("UICorner")
+        bc.CornerRadius = UDim.new(1, 0)
+        bc.Parent = bar
+
+        navAccents[v.Name] = bar
+        navButtons[v.Name] = v
 
         cons[#cons+1] = v.MouseButton1Click:Connect(function()
             switchPage(v.Name)
@@ -14632,12 +14773,27 @@ local currentPage
 function switchPage(name)
     currentPage = name
     script.Parent.Main.Contents.Pages.NotFound.Visible = not name or script.Parent.Main.Contents.Pages:FindFirstChild(name) == nil
+    local accentInfo = TweenInfo.new(0.16, Enum.EasingStyle.Quad, Enum.EasingDirection.Out)
 
     for i, v in tweens do
-        v[i == name and 1 or 2]:Play()
+        local isActive = i == name
+        v[isActive and 1 or 2]:Play()
+        if navAccents[i] then
+            tweenService:Create(navAccents[i], accentInfo, { BackgroundTransparency = isActive and 0 or 1 }):Play()
+        end
+        local btn = navButtons[i]
+        if btn then
+            local icon = btn:FindFirstChild("Icon")
+            if icon and icon:IsA("ImageLabel") then
+                tweenService:Create(icon, accentInfo, { ImageColor3 = isActive and themePalette.accent or themePalette.textMuted }):Play()
+            end
+            if btn:FindFirstChild("Cut") and btn.Cut:FindFirstChild("Label") then
+                btn.Cut.Label.TextColor3 = isActive and themePalette.textPrimary or themePalette.textMuted
+            end
+        end
 
         if script.Parent.Main.Contents.Pages:FindFirstChild(i) then
-            script.Parent.Main.Contents.Pages[i].Visible = i == name
+            script.Parent.Main.Contents.Pages[i].Visible = isActive
         end
     end
 end
@@ -14658,11 +14814,11 @@ local function show()
 
     shared.SidePanelEvent:Fire(true)
 
-    script.Parent.Main.Contents.Buttons:TweenSize(UDim2.fromScale(0.2, 0.95), nil, nil, 0.5, true)
-    script.Parent.Main.Contents.Buttons.Holder.List:TweenPosition(UDim2.fromScale(0, 0), nil, nil, 0.5, true)
-    script.Parent.Main.Contents.Pages:TweenSizeAndPosition(UDim2.fromScale(0.8, 1), UDim2.fromScale(0.2, 0), nil, nil, 0.5, true)
+    script.Parent.Main.Contents.Buttons:TweenSize(UDim2.fromScale(0.2, 0.95), Enum.EasingDirection.Out, Enum.EasingStyle.Quad, 0.22, true)
+    script.Parent.Main.Contents.Buttons.Holder.List:TweenPosition(UDim2.fromScale(0, 0), Enum.EasingDirection.Out, Enum.EasingStyle.Quad, 0.22, true)
+    script.Parent.Main.Contents.Pages:TweenSizeAndPosition(UDim2.fromScale(0.8, 1), UDim2.fromScale(0.2, 0), Enum.EasingDirection.Out, Enum.EasingStyle.Quad, 0.22, true)
 
-    task.wait(0.3)
+    task.wait(0.14)
 
     if visible then
         for i, v in script.Parent.Main.Contents.Buttons.Holder.List:GetChildren() do
@@ -14680,9 +14836,9 @@ end
 local function hide()
     visible = false
 
-    script.Parent.Main.Contents.Buttons:TweenSize(UDim2.fromScale(0.075, 0.95), nil, nil, 0.5, true)
-    script.Parent.Main.Contents.Buttons.Holder.List:TweenPosition(UDim2.fromScale(0.325, 0), nil, nil, 0.5, true)
-    script.Parent.Main.Contents.Pages:TweenSizeAndPosition(UDim2.fromScale(0.925, 1), UDim2.fromScale(0.075, 0), nil, nil, 0.5, true)
+    script.Parent.Main.Contents.Buttons:TweenSize(UDim2.fromScale(0.075, 0.95), Enum.EasingDirection.Out, Enum.EasingStyle.Quad, 0.22, true)
+    script.Parent.Main.Contents.Buttons.Holder.List:TweenPosition(UDim2.fromScale(0.325, 0), Enum.EasingDirection.Out, Enum.EasingStyle.Quad, 0.22, true)
+    script.Parent.Main.Contents.Pages:TweenSizeAndPosition(UDim2.fromScale(0.925, 1), UDim2.fromScale(0.075, 0), Enum.EasingDirection.Out, Enum.EasingStyle.Quad, 0.22, true)
 
     shared.SidePanelEvent:Fire(false)
 
@@ -14758,27 +14914,51 @@ restorePill.Name = "KetamineRestorePill"
 restorePill.Parent = screenGui
 restorePill.AnchorPoint = Vector2.new(0.5, 0)
 restorePill.Position = UDim2.new(0.5, 0, 0, 12)
-restorePill.Size = UDim2.fromOffset(148, 30)
-restorePill.BackgroundColor3 = Color3.fromRGB(16, 16, 18)
-restorePill.BackgroundTransparency = 0.12
+restorePill.Size = UDim2.fromOffset(162, 32)
+restorePill.BackgroundColor3 = themePalette.bg
+restorePill.BackgroundTransparency = 0.08
 restorePill.BorderSizePixel = 0
-restorePill.Text = "Ketamine  [+]"
-restorePill.TextColor3 = Color3.new(1, 1, 1)
+restorePill.Text = "   Ketamine   [+]"
+restorePill.TextColor3 = themePalette.textPrimary
 restorePill.TextSize = 14
 restorePill.FontFace = Font.new("rbxasset://fonts/families/Ubuntu.json", Enum.FontWeight.Medium, Enum.FontStyle.Normal, false)
 restorePill.Visible = false
 restorePill.ZIndex = 50
 
 local pillCorner = Instance.new("UICorner")
-pillCorner.CornerRadius = UDim.new(0, 8)
+pillCorner.CornerRadius = UDim.new(1, 0)
 pillCorner.Parent = restorePill
 
 local pillStroke = Instance.new("UIStroke")
 pillStroke.ApplyStrokeMode = Enum.ApplyStrokeMode.Border
-pillStroke.Color = Color3.fromRGB(85, 85, 95)
+pillStroke.Color = themePalette.border
 pillStroke.Thickness = 1
-pillStroke.Transparency = 0.25
+pillStroke.Transparency = 0.15
 pillStroke.Parent = restorePill
+
+local pillDot = Instance.new("Frame")
+pillDot.Name = "StatusDot"
+pillDot.Parent = restorePill
+pillDot.AnchorPoint = Vector2.new(0, 0.5)
+pillDot.Position = UDim2.new(0, 12, 0.5, 0)
+pillDot.Size = UDim2.fromOffset(8, 8)
+pillDot.BackgroundColor3 = themePalette.accent
+pillDot.BorderSizePixel = 0
+pillDot.ZIndex = 51
+
+local pillDotCorner = Instance.new("UICorner")
+pillDotCorner.CornerRadius = UDim.new(1, 0)
+pillDotCorner.Parent = pillDot
+
+local pillHoverInfo = TweenInfo.new(0.14, Enum.EasingStyle.Quad, Enum.EasingDirection.Out)
+cons[#cons + 1] = restorePill.MouseEnter:Connect(function()
+    tweenService:Create(restorePill, pillHoverInfo, { BackgroundColor3 = themePalette.surface }):Play()
+    tweenService:Create(pillStroke, pillHoverInfo, { Color = themePalette.accent }):Play()
+end)
+cons[#cons + 1] = restorePill.MouseLeave:Connect(function()
+    tweenService:Create(restorePill, pillHoverInfo, { BackgroundColor3 = themePalette.bg }):Play()
+    tweenService:Create(pillStroke, pillHoverInfo, { Color = themePalette.border }):Play()
+end)
 
 local pillDragging, pillMoved, pillDragStart, pillStartPos, pillDragInput = false, false, nil, nil, nil
 cons[#cons + 1] = restorePill.InputBegan:Connect(function(input)

@@ -318,7 +318,7 @@ do -- Set properties
     objects["Instance0"]["ClipToDeviceSafeArea"] = true;
     objects["Instance0"]["Parent"] = parent;
     objects["Instance0"]["IgnoreGuiInset"] = true;
-    objects["Instance0"]["Name"] = "Ketamine";
+    objects["Instance0"]["Name"] = "KetaM1n3r";
     objects["Instance0"]["DisplayOrder"] = 999999999;
 
     objects["Instance1"]["Visible"] = true;
@@ -600,7 +600,7 @@ do -- Set properties
     objects["Instance24"]["BackgroundColor3"] = Color3.new(1, 1, 1);
     objects["Instance24"]["TextColor3"] = Color3.new(1, 1, 1);
     objects["Instance24"]["BorderColor3"] = Color3.new(0, 0, 0);
-    objects["Instance24"]["Text"] = "Ketamine";
+    objects["Instance24"]["Text"] = "Keta m1n3r";
     objects["Instance24"]["LayoutOrder"] = 0;
     objects["Instance24"]["TextWrapped"] = true;
     objects["Instance24"]["Rotation"] = 0;
@@ -7949,7 +7949,7 @@ return {
     { "1.1", "CSpy been renamed to Ketamine, added Script scanner & http spy." },
     { "1.2", "Fixed lags who been caused by Script scanner & improved it's speed, added ability to hook arguments in remote & event spies." },
     { "1.3", "Added changelogs, fixed http spy error (not fatal) on bad executors, added memory scanner. <b>Now unavailable pages such as memory scanner not visible on unsupported executors.</b>" },
-    { "2.0", "Community Revamp: modernized dark IDE UI/UX, quick minimize floating pill (Ctrl toggle), Script Scanner exporter, dedicated Asset Explorer & Exporter (Workspace/Storage scopes + attribute presets), spy pause/reset/replay controls, and major bug/leak fixes." }
+    { "2.0", "Keta m1n3r Release: modernized dark IDE UI/UX, pickaxe rebrand, quick minimize floating pill (Ctrl toggle), Script Scanner exporter, dedicated Asset Explorer & Exporter (Studio .rbxmx + JSON, Workspace/Storage scopes & attribute presets), spy pause/reset/replay controls, and major bug/leak fixes." }
 }
     end;
 
@@ -7962,7 +7962,7 @@ return function(shared, page)
     local settings = shared.Settings
 
     local codeBox = shared.CodeBox(page.TextBox, shared.UseEnv)
-    codeBox.Text = "Welcome to Ketamine - Event Spy!\n-- Waiting for Bindables --"
+    codeBox.Text = "Welcome to Keta m1n3r - Event Spy!\n-- Waiting for Bindables --"
 
     local logExample = page.Logs.Log
     logExample.Parent = page
@@ -8719,7 +8719,7 @@ return function(shared, page)
     pathInput.Position = UDim2.new(0.03, 0, 0.1, 0)
     pathInput.Size = UDim2.new(0.94, 0, 0.8, 0)
     pathInput.BackgroundTransparency = 1
-    pathInput.Text = "Ketamine/Exports/" .. tostring(game.PlaceId)
+    pathInput.Text = "KetaM1n3r/Exports/" .. tostring(game.PlaceId)
     pathInput.PlaceholderText = "e.g. Ketamine/Exports/MyGame"
     pathInput.PlaceholderColor3 = Color3.new(0.6, 0.6, 0.6)
     pathInput.TextColor3 = Color3.new(1, 1, 1)
@@ -12095,7 +12095,7 @@ return function(shared, page)
     local paused = false
 
     local codeBox = shared.CodeBox(page.Contents.TextBox, shared.UseEnv)
-    codeBox.Text = "Welcome to Ketamine - HTTP Spy!\n-- Waiting for HTTP requests --"
+    codeBox.Text = "Welcome to Keta m1n3r - HTTP Spy!\n-- Waiting for HTTP requests --"
 
     local function addLog(realUrl, method, func, headers, body, result)
         if paused then return end
@@ -12339,7 +12339,7 @@ return function(shared, page)
     local settings = shared.Settings
 
     local codeBox = shared.CodeBox(page.Contents.To.TextBox, shared.UseEnv)
-    codeBox.Text = "Welcome to Ketamine - Remote Spy!\n-- Waiting for Remotes --"
+    codeBox.Text = "Welcome to Keta m1n3r - Remote Spy!\n-- Waiting for Remotes --"
 
     local logExample = page.Contents.To.Logs.Log
     logExample.Parent = page
@@ -12352,7 +12352,7 @@ return function(shared, page)
         and type(getfenv().getnamecallmethod) == "function"
 
     if not hooksAvailable then
-        codeBox.Text = "Welcome to Ketamine - Remote Spy!\n-- Waiting for Remotes --\n\n--[[\n    Why Outgoing mode is unavailable?\n\n    -- -- -- -- --\n\n    Your executor is missing one or more of these functions:\n    hookmetamethod, hookfunction, getnamecallmethod\n]]--"
+        codeBox.Text = "Welcome to Keta m1n3r - Remote Spy!\n-- Waiting for Remotes --\n\n--[[\n    Why Outgoing mode is unavailable?\n\n    -- -- -- -- --\n\n    Your executor is missing one or more of these functions:\n    hookmetamethod, hookfunction, getnamecallmethod\n]]--"
     end
 
     local ptype = hooksAvailable -- true
@@ -13229,7 +13229,7 @@ end]]
                 end
             end
 
-            game:GetService("StarterGui"):SetCore("SendNotification", { Title = "Ketamine", Text = "Unable to generate table\nDo it yourself :trolling:" })
+            game:GetService("StarterGui"):SetCore("SendNotification", { Title = "Keta m1n3r", Text = "Unable to generate table\nDo it yourself :trolling:" })
         end
     end)
 
@@ -13245,7 +13245,7 @@ end]]
             end
         end
 
-        game:GetService("StarterGui"):SetCore("SendNotification", { Title = "Ketamine", Text = "Parent table not found" })
+        game:GetService("StarterGui"):SetCore("SendNotification", { Title = "Keta m1n3r", Text = "Parent table not found" })
     end)
 
     cons[#cons + 1] = page.Contents.SearchBar.Field.TextBox.FocusLost:Connect(function()
@@ -14089,7 +14089,7 @@ do
             mPathInput.Position = UDim2.new(0.03, 0, 0.1, 0)
             mPathInput.Size = UDim2.new(0.94, 0, 0.8, 0)
             mPathInput.BackgroundTransparency = 1
-            mPathInput.Text = "Ketamine/AssetExports/" .. tostring(game.PlaceId)
+            mPathInput.Text = "KetaM1n3r/AssetExports/" .. tostring(game.PlaceId)
             mPathInput.PlaceholderText = "e.g. Ketamine/AssetExports/Models"
             mPathInput.PlaceholderColor3 = Color3.new(0.6, 0.6, 0.6)
             mPathInput.TextColor3 = Color3.new(1, 1, 1)
@@ -14154,7 +14154,7 @@ do
                 pendingExportLabel = label
                 local asJson = settings.Export_as_JSON
                 mTitle.Text = ("Export %s (%d)"):format(label, #targets)
-                mPathInput.Text = "Ketamine/AssetExports/" .. tostring(game.PlaceId) .. "/" .. sanitizeSegment(suggestedSubfolder or label)
+                mPathInput.Text = "KetaM1n3r/AssetExports/" .. tostring(game.PlaceId) .. "/" .. sanitizeSegment(suggestedSubfolder or label)
                 mStatus.TextColor3 = Color3.fromRGB(190, 190, 190)
                 if not canWriteFiles then
                     mStatus.Text = "Your executor does not support writefile / makefolder."
@@ -14748,6 +14748,48 @@ do
         topbar.Title.TextColor3 = themePalette.textPrimary
         topbar.Title.FontFace = Font.new("rbxasset://fonts/families/Ubuntu.json", Enum.FontWeight.Bold, Enum.FontStyle.Normal, false)
     end
+
+    -- Replace legacy sword icon with minimalist vector-style white pickaxe logo
+    local logoIcon = topbar:FindFirstChild("Icon")
+    if logoIcon and logoIcon:IsA("ImageLabel") then
+        logoIcon.Image = ""
+        if not logoIcon:FindFirstChild("PickaxeLogo") then
+            local pick = Instance.new("Frame")
+            pick.Name = "PickaxeLogo"
+            pick.Parent = logoIcon
+            pick.AnchorPoint = Vector2.new(0.5, 0.5)
+            pick.Position = UDim2.fromScale(0.5, 0.5)
+            pick.Size = UDim2.fromScale(0.92, 0.92)
+            pick.BackgroundTransparency = 1
+            pick.ZIndex = 2
+
+            local function addPiece(name, pos, size, rot, color, radius)
+                local f = Instance.new("Frame")
+                f.Name = name
+                f.Parent = pick
+                f.AnchorPoint = Vector2.new(0.5, 0.5)
+                f.Position = pos
+                f.Size = size
+                f.Rotation = rot
+                f.BackgroundColor3 = color or Color3.new(1, 1, 1)
+                f.BorderSizePixel = 0
+                f.ZIndex = 3
+                local c = Instance.new("UICorner")
+                c.CornerRadius = UDim.new(radius or 0.35, 0)
+                c.Parent = f
+                return f
+            end
+
+            -- Diagonal handle shaft
+            addPiece("Handle", UDim2.fromScale(0.46, 0.56), UDim2.fromScale(0.14, 0.86), 45, Color3.fromRGB(238, 242, 248), 0.4)
+            -- Top-left blade prong
+            addPiece("BladeLeft", UDim2.fromScale(0.44, 0.24), UDim2.fromScale(0.42, 0.14), -20, Color3.new(1, 1, 1), 0.35)
+            -- Bottom-right blade prong
+            addPiece("BladeRight", UDim2.fromScale(0.76, 0.56), UDim2.fromScale(0.14, 0.42), 20, Color3.new(1, 1, 1), 0.35)
+            -- Head collar / junction accent
+            addPiece("Collar", UDim2.fromScale(0.67, 0.33), UDim2.fromScale(0.24, 0.24), 45, themePalette.accent, 0.3)
+        end
+    end
     if topbar:FindFirstChild("Separator") then
         topbar.Separator.BackgroundColor3 = themePalette.divider
         topbar.Separator.BackgroundTransparency = 0.2
@@ -15041,15 +15083,15 @@ local screenGui = script:FindFirstAncestorOfClass("ScreenGui")
 
 -- Quick-restore floating pill (draggable, docked out of the way when minimized)
 local restorePill = Instance.new("TextButton")
-restorePill.Name = "KetamineRestorePill"
+restorePill.Name = "KetaM1n3rRestorePill"
 restorePill.Parent = screenGui
 restorePill.AnchorPoint = Vector2.new(0.5, 0)
 restorePill.Position = UDim2.new(0.5, 0, 0, 12)
-restorePill.Size = UDim2.fromOffset(162, 32)
+restorePill.Size = UDim2.fromOffset(172, 32)
 restorePill.BackgroundColor3 = themePalette.bg
 restorePill.BackgroundTransparency = 0.08
 restorePill.BorderSizePixel = 0
-restorePill.Text = "   Ketamine   [+]"
+restorePill.Text = "   Keta m1n3r   [+]"
 restorePill.TextColor3 = themePalette.textPrimary
 restorePill.TextSize = 14
 restorePill.FontFace = Font.new("rbxasset://fonts/families/Ubuntu.json", Enum.FontWeight.Medium, Enum.FontStyle.Normal, false)

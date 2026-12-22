@@ -600,7 +600,7 @@ do -- Set properties
     objects["Instance24"]["BackgroundColor3"] = Color3.new(1, 1, 1);
     objects["Instance24"]["TextColor3"] = Color3.new(1, 1, 1);
     objects["Instance24"]["BorderColor3"] = Color3.new(0, 0, 0);
-    objects["Instance24"]["Text"] = "Keta m1n3r";
+    objects["Instance24"]["Text"] = "Keta-m1n3r";
     objects["Instance24"]["LayoutOrder"] = 0;
     objects["Instance24"]["TextWrapped"] = true;
     objects["Instance24"]["Rotation"] = 0;
@@ -7949,7 +7949,7 @@ return {
     { "1.1", "CSpy been renamed to Ketamine, added Script scanner & http spy." },
     { "1.2", "Fixed lags who been caused by Script scanner & improved it's speed, added ability to hook arguments in remote & event spies." },
     { "1.3", "Added changelogs, fixed http spy error (not fatal) on bad executors, added memory scanner. <b>Now unavailable pages such as memory scanner not visible on unsupported executors.</b>" },
-    { "2.0", "Keta m1n3r Release: modernized dark IDE UI/UX, pickaxe rebrand, quick minimize floating pill (Ctrl toggle), Script Scanner exporter, dedicated Asset Explorer & Exporter (Studio .rbxmx + JSON, Workspace/Storage scopes & attribute presets), spy pause/reset/replay controls, and major bug/leak fixes." }
+    { "2.0", "Keta-m1n3r Release: modernized dark IDE UI/UX, pickaxe rebrand, quick minimize floating pill (Ctrl toggle), Script Scanner exporter, dedicated Asset Explorer & Exporter (Studio .rbxmx + JSON, Workspace/Storage scopes & attribute presets), spy pause/reset/replay controls, and major bug/leak fixes." }
 }
     end;
 
@@ -7962,7 +7962,7 @@ return function(shared, page)
     local settings = shared.Settings
 
     local codeBox = shared.CodeBox(page.TextBox, shared.UseEnv)
-    codeBox.Text = "Welcome to Keta m1n3r - Event Spy!\n-- Waiting for Bindables --"
+    codeBox.Text = "Welcome to Keta-m1n3r - Event Spy!\n-- Waiting for Bindables --"
 
     local logExample = page.Logs.Log
     logExample.Parent = page
@@ -10010,12 +10010,8 @@ return function(shared, page)
         log.Text = "<b>" .. version .. "</b> - " .. text
         log.Visible = true
         log.Name = version
-
-        cons[#cons + 1] = log:GetPropertyChangedSignal("AbsoluteSize"):Connect(function()
-            log.Size = UDim2.new(1, 0, 0, log.TextBounds.Y)
-        end)
-
-        log.Size = UDim2.new(1, 0, 0, log.TextBounds.Y)
+        log.AutomaticSize = Enum.AutomaticSize.Y
+        log.Size = UDim2.new(1, 0, 0, 0)
         log.LayoutOrder = maxBit32 - ((tonumber(version) - 1) * 100)
 
         return log
@@ -12095,7 +12091,7 @@ return function(shared, page)
     local paused = false
 
     local codeBox = shared.CodeBox(page.Contents.TextBox, shared.UseEnv)
-    codeBox.Text = "Welcome to Keta m1n3r - HTTP Spy!\n-- Waiting for HTTP requests --"
+    codeBox.Text = "Welcome to Keta-m1n3r - HTTP Spy!\n-- Waiting for HTTP requests --"
 
     local function addLog(realUrl, method, func, headers, body, result)
         if paused then return end
@@ -12339,7 +12335,7 @@ return function(shared, page)
     local settings = shared.Settings
 
     local codeBox = shared.CodeBox(page.Contents.To.TextBox, shared.UseEnv)
-    codeBox.Text = "Welcome to Keta m1n3r - Remote Spy!\n-- Waiting for Remotes --"
+    codeBox.Text = "Welcome to Keta-m1n3r - Remote Spy!\n-- Waiting for Remotes --"
 
     local logExample = page.Contents.To.Logs.Log
     logExample.Parent = page
@@ -12352,7 +12348,7 @@ return function(shared, page)
         and type(getfenv().getnamecallmethod) == "function"
 
     if not hooksAvailable then
-        codeBox.Text = "Welcome to Keta m1n3r - Remote Spy!\n-- Waiting for Remotes --\n\n--[[\n    Why Outgoing mode is unavailable?\n\n    -- -- -- -- --\n\n    Your executor is missing one or more of these functions:\n    hookmetamethod, hookfunction, getnamecallmethod\n]]--"
+        codeBox.Text = "Welcome to Keta-m1n3r - Remote Spy!\n-- Waiting for Remotes --\n\n--[[\n    Why Outgoing mode is unavailable?\n\n    -- -- -- -- --\n\n    Your executor is missing one or more of these functions:\n    hookmetamethod, hookfunction, getnamecallmethod\n]]--"
     end
 
     local ptype = hooksAvailable -- true
@@ -13229,7 +13225,7 @@ end]]
                 end
             end
 
-            game:GetService("StarterGui"):SetCore("SendNotification", { Title = "Keta m1n3r", Text = "Unable to generate table\nDo it yourself :trolling:" })
+            game:GetService("StarterGui"):SetCore("SendNotification", { Title = "Keta-m1n3r", Text = "Unable to generate table\nDo it yourself :trolling:" })
         end
     end)
 
@@ -13245,7 +13241,7 @@ end]]
             end
         end
 
-        game:GetService("StarterGui"):SetCore("SendNotification", { Title = "Keta m1n3r", Text = "Parent table not found" })
+        game:GetService("StarterGui"):SetCore("SendNotification", { Title = "Keta-m1n3r", Text = "Parent table not found" })
     end)
 
     cons[#cons + 1] = page.Contents.SearchBar.Field.TextBox.FocusLost:Connect(function()
@@ -13281,7 +13277,7 @@ local shared = require(script.Shared)
 local settings = shared.Settings
 local cons = shared.Connections
 
-script.Parent.Main.TopbarZone.Title.Text ..= " | v" .. shared.Changelogs[#shared.Changelogs][1]
+script.Parent.Main.TopbarZone.Title.Text = "Keta-m1n3r"
 
 local tweens = { }
 local tweenService = game:GetService("TweenService")
@@ -14717,16 +14713,16 @@ end
 local navAccents = { }
 local navButtons = { }
 local themePalette = {
-    bg = Color3.fromRGB(13, 15, 20),
-    topbar = Color3.fromRGB(18, 21, 28),
-    sidebar = Color3.fromRGB(16, 19, 25),
-    surface = Color3.fromRGB(22, 26, 35),
-    border = Color3.fromRGB(42, 48, 62),
-    divider = Color3.fromRGB(36, 42, 56),
-    accent = Color3.fromRGB(56, 189, 248),
-    textPrimary = Color3.fromRGB(238, 242, 248),
-    textMuted = Color3.fromRGB(152, 162, 180),
-    danger = Color3.fromRGB(220, 62, 75)
+    bg = Color3.fromRGB(13, 12, 19),
+    topbar = Color3.fromRGB(18, 16, 26),
+    sidebar = Color3.fromRGB(16, 14, 24),
+    surface = Color3.fromRGB(26, 22, 38),
+    border = Color3.fromRGB(58, 46, 78),
+    divider = Color3.fromRGB(48, 38, 66),
+    accent = Color3.fromRGB(216, 132, 242),
+    textPrimary = Color3.fromRGB(224, 198, 242),
+    textMuted = Color3.fromRGB(168, 138, 192),
+    danger = Color3.fromRGB(224, 82, 112)
 }
 
 -- Modern Dark IDE chrome & surface pass
@@ -14749,45 +14745,19 @@ do
         topbar.Title.FontFace = Font.new("rbxasset://fonts/families/Ubuntu.json", Enum.FontWeight.Bold, Enum.FontStyle.Normal, false)
     end
 
-    -- Replace legacy sword icon with minimalist vector-style white pickaxe logo
+    -- Replace with your hosted image URL / rbxassetid:// once published
+    local LOGO_PATH = "keta-m1n3r-logo.png"
     local logoIcon = topbar:FindFirstChild("Icon")
     if logoIcon and logoIcon:IsA("ImageLabel") then
-        logoIcon.Image = ""
-        if not logoIcon:FindFirstChild("PickaxeLogo") then
-            local pick = Instance.new("Frame")
-            pick.Name = "PickaxeLogo"
-            pick.Parent = logoIcon
-            pick.AnchorPoint = Vector2.new(0.5, 0.5)
-            pick.Position = UDim2.fromScale(0.5, 0.5)
-            pick.Size = UDim2.fromScale(0.92, 0.92)
-            pick.BackgroundTransparency = 1
-            pick.ZIndex = 2
-
-            local function addPiece(name, pos, size, rot, color, radius)
-                local f = Instance.new("Frame")
-                f.Name = name
-                f.Parent = pick
-                f.AnchorPoint = Vector2.new(0.5, 0.5)
-                f.Position = pos
-                f.Size = size
-                f.Rotation = rot
-                f.BackgroundColor3 = color or Color3.new(1, 1, 1)
-                f.BorderSizePixel = 0
-                f.ZIndex = 3
-                local c = Instance.new("UICorner")
-                c.CornerRadius = UDim.new(radius or 0.35, 0)
-                c.Parent = f
-                return f
+        local getcustomasset = getfenv().getcustomasset or getfenv().getsynasset
+        local isfile = getfenv().isfile
+        if getcustomasset and (not isfile or pcall(isfile, LOGO_PATH) and isfile(LOGO_PATH)) then
+            local okAsset, assetId = pcall(getcustomasset, LOGO_PATH)
+            if okAsset and assetId then
+                logoIcon.Image = assetId
             end
-
-            -- Diagonal handle shaft
-            addPiece("Handle", UDim2.fromScale(0.46, 0.56), UDim2.fromScale(0.14, 0.86), 45, Color3.fromRGB(238, 242, 248), 0.4)
-            -- Top-left blade prong
-            addPiece("BladeLeft", UDim2.fromScale(0.44, 0.24), UDim2.fromScale(0.42, 0.14), -20, Color3.new(1, 1, 1), 0.35)
-            -- Bottom-right blade prong
-            addPiece("BladeRight", UDim2.fromScale(0.76, 0.56), UDim2.fromScale(0.14, 0.42), 20, Color3.new(1, 1, 1), 0.35)
-            -- Head collar / junction accent
-            addPiece("Collar", UDim2.fromScale(0.67, 0.33), UDim2.fromScale(0.24, 0.24), 45, themePalette.accent, 0.3)
+        else
+            logoIcon.Image = LOGO_PATH
         end
     end
     if topbar:FindFirstChild("Separator") then
@@ -14858,9 +14828,13 @@ do
     sideRail.BackgroundColor3 = themePalette.sidebar
     sideRail.BackgroundTransparency = 0.25
 
-    for _, desc in mainFrame:GetDescendants() do
+    local function isBrightWhite(c)
+        return c.R >= 0.92 and c.G >= 0.92 and c.B >= 0.92
+    end
+
+    local function styleElement(desc)
         if desc:IsA("UIStroke") and desc ~= mainStroke then
-            if desc.Color == Color3.new(0.294118, 0.294118, 0.294118) then
+            if desc.Color == Color3.new(0.294118, 0.294118, 0.294118) or isBrightWhite(desc.Color) then
                 desc.Color = themePalette.border
             end
         elseif desc:IsA("Frame") and desc.Name == "Separator" then
@@ -14871,8 +14845,27 @@ do
             end
             desc.ScrollBarImageColor3 = themePalette.border
             desc.ScrollBarImageTransparency = 0.25
+        elseif desc:IsA("TextLabel") or desc:IsA("TextButton") or desc:IsA("TextBox") then
+            if isBrightWhite(desc.TextColor3) then
+                desc.TextColor3 = themePalette.textPrimary
+            end
+            if desc:IsA("TextBox") and desc.PlaceholderColor3.R >= 0.6 and desc.PlaceholderColor3.G >= 0.6 and desc.PlaceholderColor3.B >= 0.6 then
+                desc.PlaceholderColor3 = themePalette.textMuted
+            end
+            if desc:IsA("TextButton") and desc.BackgroundColor3 == Color3.fromRGB(43, 177, 255) then
+                desc.BackgroundColor3 = themePalette.accent
+            end
+        elseif desc:IsA("ImageLabel") or desc:IsA("ImageButton") then
+            if isBrightWhite(desc.ImageColor3) and desc.Name ~= "Shadow" and desc.Name ~= "Glow" then
+                desc.ImageColor3 = themePalette.textPrimary
+            end
         end
     end
+
+    for _, desc in mainFrame:GetDescendants() do
+        styleElement(desc)
+    end
+    cons[#cons + 1] = mainFrame.DescendantAdded:Connect(styleElement)
 end
 
 for i, v in script.Parent.Main.Contents.Buttons.Holder.List:GetChildren() do
@@ -15091,7 +15084,7 @@ restorePill.Size = UDim2.fromOffset(172, 32)
 restorePill.BackgroundColor3 = themePalette.bg
 restorePill.BackgroundTransparency = 0.08
 restorePill.BorderSizePixel = 0
-restorePill.Text = "   Keta m1n3r   [+]"
+restorePill.Text = "   Keta-m1n3r   [+]"
 restorePill.TextColor3 = themePalette.textPrimary
 restorePill.TextSize = 14
 restorePill.FontFace = Font.new("rbxasset://fonts/families/Ubuntu.json", Enum.FontWeight.Medium, Enum.FontStyle.Normal, false)

@@ -13314,20 +13314,85 @@ do
             local isScanning = false
             local isExporting = false
             local viewMode = "types" -- "types" | "folders" | "items"
+            local scanScope = "all" -- "all" | "workspace" | "storage"
             local currentFolder = game
             local activeClassFilter = nil
 
-            local serviceRoots = {
-                "Workspace",
-                "ReplicatedStorage",
-                "ReplicatedFirst",
-                "StarterGui",
-                "StarterPack",
-                "StarterPlayer",
-                "Lighting",
-                "SoundService",
-                "Players"
+            local scopeServices = {
+                all = {
+                    "Workspace",
+                    "ReplicatedStorage",
+                    "ReplicatedFirst",
+                    "StarterGui",
+                    "StarterPack",
+                    "StarterPlayer",
+                    "Lighting",
+                    "SoundService",
+                    "Players"
+                },
+                workspace = {
+                    "Workspace"
+                },
+                storage = {
+                    "ReplicatedStorage",
+                    "ReplicatedFirst",
+                    "StarterGui",
+                    "StarterPack",
+                    "StarterPlayer",
+                    "Lighting",
+                    "SoundService"
+                }
             }
+
+            local function getActiveServices()
+                return scopeServices[scanScope] or scopeServices.all
+            end
+
+            local function matchesAttrFilter(inst, terms)
+                if #terms == 0 then return true end
+                if not inst or not inst.Parent then return false end
+
+                local okAttr, attrs = pcall(function() return inst:GetAttributes() end)
+                local okTags, tags = pcall(function() return collectionService:GetTags(inst) end)
+                local children = inst:GetChildren()
+
+                for _, term in terms do
+                    local matched = false
+
+                    if okAttr and typeof(attrs) == "table" then
+                        for k, v in attrs do
+                            if tostring(k):lower():find(term, 1, true) or tostring(v):lower():find(term, 1, true) then
+                                matched = true
+                                break
+                            end
+                        end
+                    end
+
+                    if not matched and okTags and typeof(tags) == "table" then
+                        for _, tag in tags do
+                            if tostring(tag):lower():find(term, 1, true) then
+                                matched = true
+                                break
+                            end
+                        end
+                    end
+
+                    if not matched then
+                        for _, child in children do
+                            if child.Name:lower():find(term, 1, true) or child.ClassName:lower():find(term, 1, true) then
+                                matched = true
+                                break
+                            end
+                        end
+                    end
+
+                    if not matched then
+                        return false
+                    end
+                end
+
+                return true
+            end
 
             local function sanitizeSegment(seg)
                 local cleaned = tostring(seg or "")
@@ -13460,7 +13525,7 @@ do
             topBar.Name = "TopBar"
             topBar.Parent = exportPage
             topBar.Position = UDim2.new(0.016, 0, 0.02, 0)
-            topBar.Size = UDim2.new(0.968, 0, 0.09, 0)
+            topBar.Size = UDim2.new(0.968, 0, 0.085, 0)
             topBar.BackgroundTransparency = 1
 
             local scanBtn = Instance.new("TextButton")
@@ -13569,12 +13634,98 @@ do
                 expAllStroke.Transparency = enabled and 0.35 or 0.7
             end
 
+            -- Scope selector (All / Workspace / Storage) + Attribute/Child filter row
+            local filterBar = Instance.new("Frame")
+            filterBar.Name = "FilterBar"
+            filterBar.Parent = exportPage
+            filterBar.Position = UDim2.new(0.016, 0, 0.115, 0)
+            filterBar.Size = UDim2.new(0.968, 0, 0.072, 0)
+            filterBar.BackgroundTransparency = 1
+
+            local function makeScopeBtn(name, text, xPos, width)
+                local btn = Instance.new("TextButton")
+                btn.Name = name
+                btn.Parent = filterBar
+                btn.Position = UDim2.new(xPos, 0, 0, 0)
+                btn.Size = UDim2.new(width, 0, 1, 0)
+                btn.BackgroundColor3 = Color3.new(1, 1, 1)
+                btn.BackgroundTransparency = 0.9
+                btn.BorderSizePixel = 0
+                btn.Text = text
+                btn.TextColor3 = Color3.new(1, 1, 1)
+                btn.TextScaled = true
+                btn.FontFace = Font.new("rbxasset://fonts/families/Ubuntu.json", Enum.FontWeight.Medium, Enum.FontStyle.Normal, false)
+
+                local c = Instance.new("UICorner")
+                c.CornerRadius = UDim.new(0.2, 0)
+                c.Parent = btn
+
+                local p = Instance.new("UIPadding")
+                p.PaddingTop = UDim.new(0.16, 0)
+                p.PaddingBottom = UDim.new(0.16, 0)
+                p.PaddingLeft = UDim.new(0.05, 0)
+                p.PaddingRight = UDim.new(0.05, 0)
+                p.Parent = btn
+                return btn
+            end
+
+            local scopeAllBtn = makeScopeBtn("ScopeAll", "All", 0, 0.1)
+            local scopeWorkspaceBtn = makeScopeBtn("ScopeWorkspace", "Workspace", 0.11, 0.15)
+            local scopeStorageBtn = makeScopeBtn("ScopeStorage", "Storage", 0.27, 0.14)
+
+            local attrFrame = Instance.new("Frame")
+            attrFrame.Name = "AttrFrame"
+            attrFrame.Parent = filterBar
+            attrFrame.Position = UDim2.new(0.425, 0, 0, 0)
+            attrFrame.Size = UDim2.new(0.575, 0, 1, 0)
+            attrFrame.BackgroundColor3 = Color3.new(0, 0, 0)
+            attrFrame.BackgroundTransparency = 0.5
+            attrFrame.BorderSizePixel = 0
+
+            local attrCorner = Instance.new("UICorner")
+            attrCorner.CornerRadius = UDim.new(0.2, 0)
+            attrCorner.Parent = attrFrame
+
+            local attrStroke = Instance.new("UIStroke")
+            attrStroke.ApplyStrokeMode = Enum.ApplyStrokeMode.Border
+            attrStroke.Color = Color3.new(0.294118, 0.294118, 0.294118)
+            attrStroke.Thickness = 1
+            attrStroke.Transparency = 0.5
+            attrStroke.Parent = attrFrame
+
+            local attrBox = Instance.new("TextBox")
+            attrBox.Name = "AttrBox"
+            attrBox.Parent = attrFrame
+            attrBox.Position = UDim2.new(0.03, 0, 0.1, 0)
+            attrBox.Size = UDim2.new(0.94, 0, 0.8, 0)
+            attrBox.BackgroundTransparency = 1
+            attrBox.Text = ""
+            attrBox.PlaceholderText = "Has attr / tag / child (e.g. Humanoid; InventoryItem)"
+            attrBox.PlaceholderColor3 = Color3.new(0.65, 0.65, 0.65)
+            attrBox.TextColor3 = Color3.new(1, 1, 1)
+            attrBox.TextScaled = true
+            attrBox.TextXAlignment = Enum.TextXAlignment.Left
+            attrBox.ClearTextOnFocus = false
+            attrBox.FontFace = Font.new("rbxasset://fonts/families/Ubuntu.json", Enum.FontWeight.Regular, Enum.FontStyle.Normal, false)
+
+            local function getAttrTerms()
+                local raw = attrBox.Text:lower()
+                local terms = { }
+                for _, part in raw:split(";") do
+                    local t = part:gsub("^%s+", ""):gsub("%s+$", "")
+                    if t ~= "" then
+                        terms[#terms + 1] = t
+                    end
+                end
+                return terms
+            end
+
             -- Summary + Mode Tabs row
             local subBar = Instance.new("Frame")
             subBar.Name = "SubBar"
             subBar.Parent = exportPage
-            subBar.Position = UDim2.new(0.016, 0, 0.125, 0)
-            subBar.Size = UDim2.new(0.968, 0, 0.075, 0)
+            subBar.Position = UDim2.new(0.016, 0, 0.197, 0)
+            subBar.Size = UDim2.new(0.968, 0, 0.07, 0)
             subBar.BackgroundTransparency = 1
 
             local function makeTab(name, text, xPos, width)
@@ -13624,8 +13775,8 @@ do
             local navBar = Instance.new("Frame")
             navBar.Name = "NavBar"
             navBar.Parent = exportPage
-            navBar.Position = UDim2.new(0.016, 0, 0.21, 0)
-            navBar.Size = UDim2.new(0.968, 0, 0.065, 0)
+            navBar.Position = UDim2.new(0.016, 0, 0.275, 0)
+            navBar.Size = UDim2.new(0.968, 0, 0.06, 0)
             navBar.BackgroundColor3 = Color3.new(1, 1, 1)
             navBar.BackgroundTransparency = 0.94
             navBar.BorderSizePixel = 0
@@ -13686,8 +13837,8 @@ do
             local scroll = Instance.new("ScrollingFrame")
             scroll.Name = "ResultsList"
             scroll.Parent = exportPage
-            scroll.Position = UDim2.new(0.016, 0, 0.29, 0)
-            scroll.Size = UDim2.new(0.968, 0, 0.69, 0)
+            scroll.Position = UDim2.new(0.016, 0, 0.345, 0)
+            scroll.Size = UDim2.new(0.968, 0, 0.635, 0)
             scroll.BackgroundTransparency = 1
             scroll.BorderSizePixel = 0
             scroll.CanvasSize = UDim2.new(0, 0, 0, 0)
@@ -14062,22 +14213,45 @@ do
                     pair[1].BackgroundColor3 = active and Color3.fromRGB(43, 177, 255) or Color3.new(1, 1, 1)
                     pair[1].BackgroundTransparency = active and 0.7 or 0.9
                 end
+                for _, pair in { { scopeAllBtn, "all" }, { scopeWorkspaceBtn, "workspace" }, { scopeStorageBtn, "storage" } } do
+                    local active = scanScope == pair[2]
+                    pair[1].BackgroundColor3 = active and Color3.fromRGB(165, 105, 255) or Color3.new(1, 1, 1)
+                    pair[1].BackgroundTransparency = active and 0.65 or 0.9
+                end
+            end
+
+            local function getFilteredItems(sourceList)
+                local attrTerms = getAttrTerms()
+                if #attrTerms == 0 then
+                    return sourceList
+                end
+                local out = { }
+                for _, inst in sourceList do
+                    if matchesAttrFilter(inst, attrTerms) then
+                        out[#out + 1] = inst
+                    end
+                end
+                return out
             end
 
             renderList = function()
                 styleTabs()
                 clearRows()
                 local query = searchBox.Text:lower():gsub("^%s+", ""):gsub("%s+$", "")
+                local attrTerms = getAttrTerms()
 
                 if viewMode == "types" and not activeClassFilter then
                     upBtn.Visible = false
                     exportContextBtn.Visible = false
-                    breadcrumbLabel.Text = "Overview: All Scanned Roblox Types"
+                    breadcrumbLabel.Text = ("Overview [%s]: %s"):format(scanScope:upper(), #attrTerms > 0 and ("Attr filter: " .. attrBox.Text) or "All Scanned Roblox Types")
 
                     local classes = { }
                     for cls, items in byClass do
                         if query == "" or cls:lower():find(query, 1, true) then
-                            classes[#classes + 1] = { cls = cls, items = items }
+                            local filtered = #attrTerms > 0 and getFilteredItems(items) or items
+                            if #filtered > 0 then
+                                classes[#classes + 1] = { cls = cls, items = filtered }
+                            end
                         end
                     end
                     table.sort(classes, function(a, b) return #a.items > #b.items end)
@@ -14085,10 +14259,10 @@ do
                     for i, entry in classes do
                         addRow(
                             entry.cls,
-                            ("%d instance(s) in scanned environment"):format(#entry.items),
+                            ("%d instance(s) in %s"):format(#entry.items, scanScope),
                             "Export filetype",
                             function()
-                                openExportModal(entry.cls, entry.items, entry.cls)
+                                openExportModal(entry.cls, entry.items, scanScope .. "_" .. entry.cls)
                             end,
                             "Browse",
                             function()
@@ -14101,9 +14275,9 @@ do
                 elseif viewMode == "types" and activeClassFilter then
                     upBtn.Visible = true
                     exportContextBtn.Visible = true
-                    local items = byClass[activeClassFilter] or { }
-                    breadcrumbLabel.Text = ("Type: %s (%d)"):format(activeClassFilter, #items)
-                    exportContextBtn.Text = "Export Type"
+                    local items = getFilteredItems(byClass[activeClassFilter] or { })
+                    breadcrumbLabel.Text = ("Type [%s]: %s (%d)"):format(scanScope:upper(), activeClassFilter, #items)
+                    exportContextBtn.Text = "Export filetype"
 
                     local shown = 0
                     for i, inst in items do
@@ -14127,14 +14301,18 @@ do
                         end
                     end
                 elseif viewMode == "folders" then
-                    upBtn.Visible = currentFolder ~= game
+                    local rootContainer = scanScope == "workspace" and workspace or game
+                    if currentFolder == game and scanScope == "workspace" then
+                        currentFolder = workspace
+                    end
+                    upBtn.Visible = currentFolder ~= rootContainer
                     exportContextBtn.Visible = currentFolder ~= game
-                    breadcrumbLabel.Text = currentFolder == game and "Explorer: Game Services" or ("Explorer: " .. currentFolder:GetFullName())
+                    breadcrumbLabel.Text = currentFolder == game and ("Explorer [%s]: Services"):format(scanScope:upper()) or ("Explorer: " .. currentFolder:GetFullName())
                     exportContextBtn.Text = "Export Folder"
 
                     local children = { }
                     if currentFolder == game then
-                        for _, svcName in serviceRoots do
+                        for _, svcName in getActiveServices() do
                             local ok, svc = pcall(game.GetService, game, svcName)
                             if ok and svc then
                                 children[#children + 1] = svc
@@ -14146,7 +14324,7 @@ do
 
                     local shown = 0
                     for i, child in children do
-                        if query == "" or child.Name:lower():find(query, 1, true) or child.ClassName:lower():find(query, 1, true) then
+                        if (query == "" or child.Name:lower():find(query, 1, true) or child.ClassName:lower():find(query, 1, true)) and (#attrTerms == 0 or matchesAttrFilter(child, attrTerms)) then
                             shown += 1
                             if shown > 250 then break end
                             local subCount = #child:GetChildren()
@@ -14170,10 +14348,11 @@ do
                 else
                     upBtn.Visible = false
                     exportContextBtn.Visible = false
-                    breadcrumbLabel.Text = ("All Scanned Items (%d total, showing up to 250)"):format(#scannedInstances)
+                    local items = getFilteredItems(scannedInstances)
+                    breadcrumbLabel.Text = ("All Scanned Items [%s] (%d matching, up to 250 shown)"):format(scanScope:upper(), #items)
 
                     local shown = 0
-                    for i, inst in scannedInstances do
+                    for i, inst in items do
                         if inst and inst.Parent then
                             local full = inst:GetFullName()
                             if query == "" or inst.Name:lower():find(query, 1, true) or inst.ClassName:lower():find(query, 1, true) or full:lower():find(query, 1, true) then
@@ -14203,14 +14382,14 @@ do
                 setExportAllState(false, "Scanning...")
                 scanBtn.Active = false
                 scanBtn.Text = "Scanning..."
-                summaryLabel.Text = "Indexing game services..."
+                summaryLabel.Text = ("Indexing %s..."):format(scanScope)
 
                 task.spawn(function()
                     table.clear(scannedInstances)
                     table.clear(byClass)
 
                     local count = 0
-                    for _, svcName in serviceRoots do
+                    for _, svcName in getActiveServices() do
                         local ok, svc = pcall(game.GetService, game, svcName)
                         if ok and svc then
                             for i, inst in svc:GetDescendants() do
@@ -14223,7 +14402,7 @@ do
                                 byClass[cls][#byClass[cls] + 1] = inst
 
                                 if count % 400 == 0 then
-                                    summaryLabel.Text = ("Indexed %d instances..."):format(count)
+                                    summaryLabel.Text = ("Indexed %d (%s)..."):format(count, scanScope)
                                     task.wait()
                                 end
                             end
@@ -14233,7 +14412,7 @@ do
                     local models = byClass.Model and #byClass.Model or 0
                     local parts = (byClass.Part and #byClass.Part or 0) + (byClass.MeshPart and #byClass.MeshPart or 0)
                     local sounds = byClass.Sound and #byClass.Sound or 0
-                    summaryLabel.Text = ("Total: %d | Models: %d | Parts: %d | Sounds: %d"):format(count, models, parts, sounds)
+                    summaryLabel.Text = ("[%s] Total: %d | Models: %d | Parts: %d | Sounds: %d"):format(scanScope:upper(), count, models, parts, sounds)
 
                     isScanning = false
                     scanCompleted = true
@@ -14244,9 +14423,28 @@ do
                 end)
             end
 
+            local function setScope(newScope)
+                if isScanning or scanScope == newScope then return end
+                scanScope = newScope
+                currentFolder = newScope == "workspace" and workspace or game
+                activeClassFilter = nil
+                styleTabs()
+                if scanCompleted then
+                    runScan()
+                else
+                    renderList()
+                end
+            end
+
+            cons[#cons + 1] = scopeAllBtn.MouseButton1Click:Connect(function() setScope("all") end)
+            cons[#cons + 1] = scopeWorkspaceBtn.MouseButton1Click:Connect(function() setScope("workspace") end)
+            cons[#cons + 1] = scopeStorageBtn.MouseButton1Click:Connect(function() setScope("storage") end)
+
             cons[#cons + 1] = exportAllBtn.MouseButton1Click:Connect(function()
                 if not scanCompleted or isScanning or isExporting then return end
-                openExportModal("Full Workspace Dump", scannedInstances, "FullDump")
+                local targets = getFilteredItems(scannedInstances)
+                local label = #getAttrTerms() > 0 and ("Filtered " .. scanScope:upper()) or ("Full " .. scanScope:upper() .. " Dump")
+                openExportModal(label, targets, scanScope .. "_Dump")
             end)
 
             cons[#cons + 1] = scanBtn.MouseButton1Click:Connect(runScan)
@@ -14264,23 +14462,29 @@ do
                 renderList()
             end)
             cons[#cons + 1] = upBtn.MouseButton1Click:Connect(function()
+                local rootContainer = scanScope == "workspace" and workspace or game
                 if viewMode == "types" and activeClassFilter then
                     activeClassFilter = nil
                     renderList()
-                elseif viewMode == "folders" and currentFolder ~= game then
-                    currentFolder = currentFolder.Parent or game
+                elseif viewMode == "folders" and currentFolder ~= rootContainer then
+                    currentFolder = currentFolder.Parent or rootContainer
                     renderList()
                 end
             end)
             cons[#cons + 1] = exportContextBtn.MouseButton1Click:Connect(function()
                 if viewMode == "types" and activeClassFilter then
-                    local items = byClass[activeClassFilter] or { }
-                    openExportModal(activeClassFilter, items, activeClassFilter)
+                    local items = getFilteredItems(byClass[activeClassFilter] or { })
+                    openExportModal(activeClassFilter, items, scanScope .. "_" .. activeClassFilter)
                 elseif viewMode == "folders" and currentFolder ~= game then
                     openExportModal(currentFolder.Name, { currentFolder }, currentFolder.Name)
                 end
             end)
             cons[#cons + 1] = searchBox:GetPropertyChangedSignal("Text"):Connect(function()
+                if not isScanning then
+                    renderList()
+                end
+            end)
+            cons[#cons + 1] = attrBox.FocusLost:Connect(function()
                 if not isScanning then
                     renderList()
                 end

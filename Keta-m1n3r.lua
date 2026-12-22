@@ -13708,13 +13708,50 @@ do
             attrBox.ClearTextOnFocus = false
             attrBox.FontFace = Font.new("rbxasset://fonts/families/Ubuntu.json", Enum.FontWeight.Regular, Enum.FontStyle.Normal, false)
 
+            -- Quick preset checkboxes for common Roblox attributes / components
+            local presetBar = Instance.new("Frame")
+            presetBar.Name = "PresetBar"
+            presetBar.Parent = exportPage
+            presetBar.Position = UDim2.new(0.016, 0, 0.195, 0)
+            presetBar.Size = UDim2.new(0.968, 0, 0.062, 0)
+            presetBar.BackgroundTransparency = 1
+
+            local presetLayout = Instance.new("UIListLayout")
+            presetLayout.Parent = presetBar
+            presetLayout.FillDirection = Enum.FillDirection.Horizontal
+            presetLayout.VerticalAlignment = Enum.VerticalAlignment.Center
+            presetLayout.SortOrder = Enum.SortOrder.LayoutOrder
+            presetLayout.Padding = UDim.new(0.008, 0)
+
+            local presetDefs = {
+                { key = "humanoid", label = "Humanoid" },
+                { key = "tool", label = "Tool" },
+                { key = "proximityprompt", label = "Prompt" },
+                { key = "clickdetector", label = "Click" },
+                { key = "sound", label = "Sound" },
+                { key = "meshpart", label = "Mesh" },
+                { key = "script", label = "Script" }
+            }
+            local activePresets = { }
+            local presetButtons = { }
+
             local function getAttrTerms()
-                local raw = attrBox.Text:lower()
                 local terms = { }
+                local seen = { }
+
+                for _, def in presetDefs do
+                    if activePresets[def.key] then
+                        terms[#terms + 1] = def.key
+                        seen[def.key] = true
+                    end
+                end
+
+                local raw = attrBox.Text:lower()
                 for _, part in raw:split(";") do
                     local t = part:gsub("^%s+", ""):gsub("%s+$", "")
-                    if t ~= "" then
+                    if t ~= "" and not seen[t] then
                         terms[#terms + 1] = t
+                        seen[t] = true
                     end
                 end
                 return terms
@@ -13724,8 +13761,8 @@ do
             local subBar = Instance.new("Frame")
             subBar.Name = "SubBar"
             subBar.Parent = exportPage
-            subBar.Position = UDim2.new(0.016, 0, 0.197, 0)
-            subBar.Size = UDim2.new(0.968, 0, 0.07, 0)
+            subBar.Position = UDim2.new(0.016, 0, 0.265, 0)
+            subBar.Size = UDim2.new(0.968, 0, 0.068, 0)
             subBar.BackgroundTransparency = 1
 
             local function makeTab(name, text, xPos, width)
@@ -13775,8 +13812,8 @@ do
             local navBar = Instance.new("Frame")
             navBar.Name = "NavBar"
             navBar.Parent = exportPage
-            navBar.Position = UDim2.new(0.016, 0, 0.275, 0)
-            navBar.Size = UDim2.new(0.968, 0, 0.06, 0)
+            navBar.Position = UDim2.new(0.016, 0, 0.34, 0)
+            navBar.Size = UDim2.new(0.968, 0, 0.058, 0)
             navBar.BackgroundColor3 = Color3.new(1, 1, 1)
             navBar.BackgroundTransparency = 0.94
             navBar.BorderSizePixel = 0
@@ -13837,8 +13874,8 @@ do
             local scroll = Instance.new("ScrollingFrame")
             scroll.Name = "ResultsList"
             scroll.Parent = exportPage
-            scroll.Position = UDim2.new(0.016, 0, 0.345, 0)
-            scroll.Size = UDim2.new(0.968, 0, 0.635, 0)
+            scroll.Position = UDim2.new(0.016, 0, 0.408, 0)
+            scroll.Size = UDim2.new(0.968, 0, 0.572, 0)
             scroll.BackgroundTransparency = 1
             scroll.BorderSizePixel = 0
             scroll.CanvasSize = UDim2.new(0, 0, 0, 0)
@@ -14243,7 +14280,7 @@ do
                 if viewMode == "types" and not activeClassFilter then
                     upBtn.Visible = false
                     exportContextBtn.Visible = false
-                    breadcrumbLabel.Text = ("Overview [%s]: %s"):format(scanScope:upper(), #attrTerms > 0 and ("Attr filter: " .. attrBox.Text) or "All Scanned Roblox Types")
+                    breadcrumbLabel.Text = ("Overview [%s]: %s"):format(scanScope:upper(), #attrTerms > 0 and ("Filter: " .. table.concat(attrTerms, ", ")) or "All Scanned Roblox Types")
 
                     local classes = { }
                     for cls, items in byClass do
@@ -14489,6 +14526,54 @@ do
                     renderList()
                 end
             end)
+
+            for idx, def in presetDefs do
+                local cb = Instance.new("TextButton")
+                cb.Name = "Preset_" .. def.label
+                cb.Parent = presetBar
+                cb.Size = UDim2.new(0.135, 0, 1, 0)
+                cb.BackgroundColor3 = Color3.new(1, 1, 1)
+                cb.BackgroundTransparency = 0.92
+                cb.BorderSizePixel = 0
+                cb.Text = "[ ] " .. def.label
+                cb.TextColor3 = Color3.fromRGB(205, 205, 205)
+                cb.TextScaled = true
+                cb.LayoutOrder = idx
+                cb.FontFace = Font.new("rbxasset://fonts/families/Ubuntu.json", Enum.FontWeight.Medium, Enum.FontStyle.Normal, false)
+
+                local cbc = Instance.new("UICorner")
+                cbc.CornerRadius = UDim.new(0.2, 0)
+                cbc.Parent = cb
+
+                local cbs = Instance.new("UIStroke")
+                cbs.ApplyStrokeMode = Enum.ApplyStrokeMode.Border
+                cbs.Color = Color3.new(0.32, 0.32, 0.32)
+                cbs.Thickness = 1
+                cbs.Transparency = 0.6
+                cbs.Parent = cb
+
+                local cbp = Instance.new("UIPadding")
+                cbp.PaddingTop = UDim.new(0.16, 0)
+                cbp.PaddingBottom = UDim.new(0.16, 0)
+                cbp.PaddingLeft = UDim.new(0.05, 0)
+                cbp.PaddingRight = UDim.new(0.05, 0)
+                cbp.Parent = cb
+
+                presetButtons[def.key] = { btn = cb, stroke = cbs, label = def.label }
+
+                cons[#cons + 1] = cb.MouseButton1Click:Connect(function()
+                    local on = not activePresets[def.key]
+                    activePresets[def.key] = on or nil
+                    cb.Text = (on and "[x] " or "[ ] ") .. def.label
+                    cb.BackgroundColor3 = on and Color3.fromRGB(43, 177, 255) or Color3.new(1, 1, 1)
+                    cb.BackgroundTransparency = on and 0.7 or 0.92
+                    cb.TextColor3 = on and Color3.new(1, 1, 1) or Color3.fromRGB(205, 205, 205)
+                    cbs.Transparency = on and 0.25 or 0.6
+                    if not isScanning then
+                        renderList()
+                    end
+                end)
+            end
 
             styleTabs()
         end)

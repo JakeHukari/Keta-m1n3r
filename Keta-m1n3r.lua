@@ -15864,79 +15864,99 @@ do
     if logoIcon and logoIcon:IsA("ImageLabel") then
         logoIcon.Image = ""
         logoIcon.ImageColor3 = Color3.new(1, 1, 1)
+        logoIcon.ScaleType = Enum.ScaleType.Fit
+
+        if not logoIcon:FindFirstChildOfClass("UICorner") then
+            local iconCorner = Instance.new("UICorner")
+            iconCorner.CornerRadius = UDim.new(0.22, 0)
+            iconCorner.Parent = logoIcon
+        end
 
         local glow = logoIcon:FindFirstChild("Glow")
         if glow then
             glow:Destroy()
         end
 
-        -- Built-in flat pickaxe logo (no external asset loading required)
-        local pickaxeLogo = Instance.new("Frame")
-        pickaxeLogo.Name = "PickaxeLogo"
-        pickaxeLogo.Parent = logoIcon
-        pickaxeLogo.Size = UDim2.fromScale(1, 1)
-        pickaxeLogo.BackgroundTransparency = 1
-        pickaxeLogo.ZIndex = logoIcon.ZIndex + 1
+        -- Embedded keta-m1n3r-logo.png (128x128) — loaded locally with zero external requests
+        local EMBEDDED_LOGO_B64 = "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"
+        local LOGO_PATH = "keta-m1n3r-logo-embedded.png"
 
-        local pickColor = Color3.fromRGB(181, 102, 255)
+        local function b64decode(input)
+            local alphabet = "ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789+/"
+            local lookup = {}
+            for idx = 1, #alphabet do
+                lookup[alphabet:byte(idx)] = idx - 1
+            end
+            local out = {}
+            local n = 0
+            local i = 1
+            local len = #input
+            while i <= len do
+                local c1 = lookup[input:byte(i)]
+                local c2 = lookup[input:byte(i + 1)]
+                if c1 and c2 then
+                    local b3 = input:byte(i + 2)
+                    local b4 = input:byte(i + 3)
+                    local c3 = b3 and lookup[b3] or nil
+                    local c4 = b4 and lookup[b4] or nil
+                    local triple = bit32.bor(
+                        bit32.lshift(c1, 18),
+                        bit32.lshift(c2, 12),
+                        bit32.lshift(c3 or 0, 6),
+                        c4 or 0
+                    )
+                    n += 1
+                    out[n] = string.char(bit32.band(bit32.rshift(triple, 16), 255))
+                    if c3 then
+                        n += 1
+                        out[n] = string.char(bit32.band(bit32.rshift(triple, 8), 255))
+                    end
+                    if c4 then
+                        n += 1
+                        out[n] = string.char(bit32.band(triple, 255))
+                    end
+                end
+                i += 4
+            end
+            return table.concat(out)
+        end
 
-        -- Diagonal handle
-        local handle = Instance.new("Frame")
-        handle.Name = "Handle"
-        handle.Parent = pickaxeLogo
-        handle.AnchorPoint = Vector2.new(0.5, 0.5)
-        handle.Position = UDim2.fromScale(0.45, 0.55)
-        handle.Size = UDim2.fromScale(0.16, 0.72)
-        handle.Rotation = 45
-        handle.BackgroundColor3 = pickColor
-        handle.BorderSizePixel = 0
-        handle.ZIndex = pickaxeLogo.ZIndex
-        local hc = Instance.new("UICorner")
-        hc.CornerRadius = UDim.new(0.35, 0)
-        hc.Parent = handle
+        local env = getfenv()
+        local genv = type(env.getgenv) == "function" and env.getgenv() or nil
+        local function getExecFn(name)
+            if type(env[name]) == "function" then
+                return env[name]
+            end
+            if type(genv) == "table" and type(genv[name]) == "function" then
+                return genv[name]
+            end
+            return nil
+        end
 
-        -- Pickaxe head (collar + left/right blades)
-        local collar = Instance.new("Frame")
-        collar.Name = "Collar"
-        collar.Parent = pickaxeLogo
-        collar.AnchorPoint = Vector2.new(0.5, 0.5)
-        collar.Position = UDim2.fromScale(0.62, 0.38)
-        collar.Size = UDim2.fromScale(0.24, 0.22)
-        collar.Rotation = 45
-        collar.BackgroundColor3 = pickColor
-        collar.BorderSizePixel = 0
-        collar.ZIndex = pickaxeLogo.ZIndex + 1
-        local cc = Instance.new("UICorner")
-        cc.CornerRadius = UDim.new(0.25, 0)
-        cc.Parent = collar
+        local getcustomasset = getExecFn("getcustomasset") or getExecFn("getsynasset")
+        local isfile = getExecFn("isfile")
+        local writefile = getExecFn("writefile")
 
-        local leftBlade = Instance.new("Frame")
-        leftBlade.Name = "LeftBlade"
-        leftBlade.Parent = pickaxeLogo
-        leftBlade.AnchorPoint = Vector2.new(0.5, 0.5)
-        leftBlade.Position = UDim2.fromScale(0.46, 0.25)
-        leftBlade.Size = UDim2.fromScale(0.34, 0.13)
-        leftBlade.Rotation = 22
-        leftBlade.BackgroundColor3 = pickColor
-        leftBlade.BorderSizePixel = 0
-        leftBlade.ZIndex = pickaxeLogo.ZIndex
-        local lbc = Instance.new("UICorner")
-        lbc.CornerRadius = UDim.new(0.5, 0)
-        lbc.Parent = leftBlade
-
-        local rightBlade = Instance.new("Frame")
-        rightBlade.Name = "RightBlade"
-        rightBlade.Parent = pickaxeLogo
-        rightBlade.AnchorPoint = Vector2.new(0.5, 0.5)
-        rightBlade.Position = UDim2.fromScale(0.75, 0.54)
-        rightBlade.Size = UDim2.fromScale(0.13, 0.34)
-        rightBlade.Rotation = -22
-        rightBlade.BackgroundColor3 = pickColor
-        rightBlade.BorderSizePixel = 0
-        rightBlade.ZIndex = pickaxeLogo.ZIndex
-        local rbc = Instance.new("UICorner")
-        rbc.CornerRadius = UDim.new(0.5, 0)
-        rbc.Parent = rightBlade
+        if getcustomasset and writefile then
+            local hasFile = false
+            if isfile then
+                local okCheck, exists = pcall(isfile, LOGO_PATH)
+                hasFile = okCheck and exists
+            end
+            if not hasFile then
+                local okDec, pngBytes = pcall(b64decode, EMBEDDED_LOGO_B64)
+                if okDec and type(pngBytes) == "string" and #pngBytes > 24 then
+                    hasFile = pcall(writefile, LOGO_PATH, pngBytes)
+                end
+            end
+            if hasFile then
+                local okAsset, assetId = pcall(getcustomasset, LOGO_PATH)
+                if okAsset and type(assetId) == "string" and #assetId > 0 then
+                    logoIcon.ImageColor3 = Color3.new(1, 1, 1)
+                    logoIcon.Image = assetId
+                end
+            end
+        end
     end
     if topbar:FindFirstChild("Separator") then
         topbar.Separator.BackgroundColor3 = themePalette.divider

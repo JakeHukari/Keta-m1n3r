@@ -1,3 +1,4 @@
+-- KETAMINE
 -- [[ GENERATED WITH InfernoHub/Scriptify STUDIO PLUGIN ]] --
 -- Scriptify Version: 1.0
 
@@ -7958,7 +7959,7 @@ return function(shared, page)
     local cons = shared.Connections
     local hooks = shared.HookFunction -- custom safe hooks
     local settings = shared.Settings
-    
+
     local codeBox = shared.CodeBox(page.TextBox, shared.UseEnv)
     codeBox.Text = "Welcome to Ketamine - Event Spy!\n-- Waiting for Bindables --"
 
@@ -7998,7 +7999,7 @@ return function(shared, page)
     local logSpeed = shared:AddObject({ })
     local logs = shared:AddObject({ })
     local limit = 4
-    
+
     local function appendLog() -- never call that function inside the hooked function, because it will lack capabilities and cause an error
         if #logStack == 0 then return end
 
@@ -8016,24 +8017,24 @@ return function(shared, page)
             local log = table.remove(logs, #logs)
             log:Destroy()
         end
-        
+
         local sArgs = "-- Failed to convert arguments to string (somehow)"
         local path = shared.ToString.ToString(event)
-        
+
         if not settings.Create_arguments_as_variable then
             sArgs = "-- " .. event.ClassName .. "\n\n" .. (event:IsA("BindableFunction") and "local result = " .. path .. ":Invoke" or path .. ":Fire") .. shared.ToString.CreateArguments(args)
         else
             sArgs = "-- " .. event.ClassName .. "\n\nlocal args = " .. shared.ToString.ToString(args, -1) .. "\n\n" .. (event:IsA("BindableFunction") and "local result = " .. path .. ":Invoke" or path .. ":Fire") .. "(unpack(args))"
         end
-        
+
         local eArgs, changes = sArgs:gsub(shared.ToString.EscapePattern("game:GetService(\"HttpService\")"), "http")
         if changes >= 2 then
             local split = eArgs:split("\n")
             table.insert(split, 3, "local http = game:GetService(\"HttpService\")")
-            
+
             sArgs = table.concat(split, "\n")
         end
-        
+
         if settings.Create_event_as_variable then
             local split = sArgs:gsub(shared.ToString.EscapePattern(path), "object"):split("\n")
             table.insert(split, 3, "local object = " .. path)
@@ -8053,21 +8054,21 @@ return function(shared, page)
                     log.Contents.Selection.BackgroundTransparency = 1
                 end
             end
-            
+
             log.Contents.Selection.BackgroundTransparency = 0.9
-            
+
             selection[1] = event
             selection[2] = args
             selection[3] = got
             selection[4] = caller
-            
+
             print(selection[4])
-            
+
             codeBox.Text = sArgs
         end)
-        
+
         order -= 1
-        
+
         if event:IsA("BindableFunction") then
             while log.Parent and got and not got[1] do task.wait() end
             if got and got[1] then
@@ -8075,7 +8076,7 @@ return function(shared, page)
             end
         end
     end
-    
+
     task.spawn(function()
         while task.wait(5) do
             for i in logSpeed do
@@ -8098,14 +8099,14 @@ return function(shared, page)
 
         append(logStack, name, event, args, caller or false, got or false)
     end
-    
+
     local checkcaller = getfenv().checkcaller or function()
         return true
     end
 
     local caller
     local getcaller = getfenv().getcallingscript
-    
+
     local function callcheck()
         local caller = checkcaller()
         if settings.Log_executor_function_calls == 1 and not caller or settings.Log_executor_function_calls == 2 or settings.Log_executor_function_calls == 3 and caller then
@@ -8120,11 +8121,11 @@ return function(shared, page)
             local fire = hooks.HookFunction(Instance.new("BindableEvent").Fire, function(old, self, ...)
                 local cllr = caller
                 caller = nil
-                
+
                 if typeof(self) ~= "Instance" or self.ClassName ~= "BindableEvent" then
                     return old(self, ...)
                 end
-                
+
                 local args = shared:AddObject({ ... })
                 local newArgs = hookArgs[self] or hookArgs[self.Name]
                 if newArgs then
@@ -8165,7 +8166,7 @@ return function(shared, page)
                     end
 
                     append(got, { old(self, unpack(args)) })
-                    
+
                     return unpack(got[1])
                 else
                     if callcheck() then
@@ -8173,26 +8174,26 @@ return function(shared, page)
                     end
                 end
             end)
-            
+
             local getnamecall = getfenv().getnamecallmethod
             hooks.HookMetaMethod("__namecall", function(old, self, ...)
                 if typeof(self) ~= "Instance" then
                     return old(self, ...)
                 end
-                
+
                 local method = getnamecall():gsub("\0", "")
                 method = method:sub(1, 1):upper() .. method:sub(2)
-                
+
                 if getcaller then
                     caller = getcaller()
                 end
-                
+
                 if method == "Fire" and self.ClassName == "BindableEvent" then
                     return fire(self, ...)
                 elseif method == "Invoke" and self.ClassName == "BindableFunction" then
                     return invoke(self, ...)
                 end
-                
+
                 return old(self, ...)
             end)
         end)
@@ -8247,16 +8248,16 @@ return function(shared, page)
             cons[#cons + 1] = game.DescendantAdded:Connect(setup)
         end)
     end
-    
+
     local button = page.Buttons.Button
     button.Visible = false
-    
+
     local function addButton(text, callback)
         local button = button:Clone()
         button.Parent = page.Buttons
         button.Visible = true
         button.Name = text
-        
+
         if typeof(text) == "string" and text ~= "" then
             shared:AddButton(button)
 
@@ -8269,10 +8270,10 @@ return function(shared, page)
             button.Contents:Destroy()
             button.Separator.Visible = true
         end
-        
+
         return button
     end
-    
+
     local clipboard = shared.Clipboard
     addButton("Copy code to clipboard", function()
         clipboard(codeBox.Text)
@@ -8317,7 +8318,7 @@ return function(shared, page)
             block[selection[1].Name] = true
         end
     end)
-    
+
     addButton("Clear logs", function()
         for _, log in logs do
             log:Destroy()
@@ -8342,7 +8343,7 @@ return function(shared, page)
             codeBox.Text = "local script = " .. shared.ToString.ToString(selection[4]) .. "\n" .. getfenv().decompile(selection[4])
         end
     end)
-    
+
     local hooking = shared:AddObject({ false })
     addButton("Hook args [Object]", function(button)
         if hooking[1] and hooking[1] ~= button.Name then return end
@@ -8376,20 +8377,20 @@ return function(shared, page)
             hooking[3] = nil
         end
     end)
-    
+
     addButton("Hook args [Name]", function(button)
         if hooking[1] and hooking[1] ~= button.Name then return end
-        
+
         if not hooking[1] and selection[1] then
             hooking[1] = button.Name
             hooking[2] = selection[1]
             hooking[3] = codeBox.Text
-            
+
             button.Contents.Label.Text = "HOOK"
             codeBox.Text = "return " .. shared.ToString.ToString(selection[2], -1)
         elseif hooking[1] then
             button.Contents.Label.Text = button.Name
-            
+
             local su, func = pcall(loadstring, codeBox.Text)
             if su then
                 local s, hookedResult = pcall(func)
@@ -8401,7 +8402,7 @@ return function(shared, page)
             else
                 hookArgs[hooking[2].Name] = nil
             end
-            
+
             codeBox.Text = hooking[3]
 
             hooking[1] = false
@@ -8435,14 +8436,14 @@ return function(shared, page)
 
     local _decompile = getfenv().decompile or badDecompile
     local decompiling = 0
-    
+
     local decompile = function(scr)
         while task.wait() do
             if decompiling <= settings.Decompile_limit then
                 decompiling += 1
                 local decompiled = _decompile(scr)
                 decompiling -= 1
-                
+
                 return decompiled
             end
         end
@@ -8468,6 +8469,504 @@ return function(shared, page)
 
     local path
     local logs = { }
+    local matchedScripts = { }
+    local scanFinished = false
+    local isExporting = false
+    local http = game:GetService("HttpService")
+    local canWriteFiles = getfenv().writefile and getfenv().makefolder
+
+    local function setExportButtonState(enabled, label)
+        if not page.Contents:FindFirstChild("ExportButton") then return end
+        local btn = page.Contents.ExportButton
+        local stroke = btn:FindFirstChild("UIStroke")
+        btn.Active = enabled
+        btn.Selectable = enabled
+        btn.AutoButtonColor = enabled
+        btn.Text = label or "Export"
+        btn.TextTransparency = enabled and 0 or 0.55
+        btn.BackgroundTransparency = enabled and 0.45 or 0.7
+        if stroke then
+            stroke.Transparency = enabled and 0.35 or 0.7
+        end
+    end
+
+    local function sanitizePathSegment(segment)
+        local cleaned = tostring(segment or "")
+            :gsub("[<>:\"/\\|%?%*%c]", "_")
+            :gsub("^%s+", "")
+            :gsub("%s+$", "")
+            :gsub("%.+$", "")
+        if cleaned == "" or cleaned == "." or cleaned == ".." then
+            return "_"
+        end
+        return cleaned
+    end
+
+    local function normalizeFolderPath(rawPath)
+        local normalized = tostring(rawPath or "")
+            :gsub("\\", "/")
+            :gsub("^%s+", "")
+            :gsub("%s+$", "")
+            :gsub("^/+", "")
+            :gsub("/+$", "")
+
+        local parts = { }
+        for _, part in normalized:split("/") do
+            if part ~= "" and part ~= "." then
+                if part == ".." then
+                    return nil, "Path cannot contain '..'"
+                end
+                parts[#parts + 1] = sanitizePathSegment(part)
+            end
+        end
+
+        if #parts == 0 then
+            return nil, "Please enter a valid folder path."
+        end
+
+        return table.concat(parts, "/"), nil, parts
+    end
+
+    local function ensureFolderPath(parts)
+        local current = ""
+        for _, part in parts do
+            current = current == "" and part or (current .. "/" .. part)
+            local exists = false
+            if getfenv().isfolder then
+                local ok, res = pcall(getfenv().isfolder, current)
+                exists = ok and res
+            end
+            if not exists then
+                local ok, err = pcall(getfenv().makefolder, current)
+                if not ok then
+                    return false, ("Failed to create folder '%s': %s"):format(current, tostring(err))
+                end
+            end
+        end
+        return true
+    end
+
+    local function buildScriptFileName(scr, usedNames)
+        local rawPath = scr:IsDescendantOf(game) and scr:GetFullName() or ("nil_" .. tostring(scr.Name))
+        local base = sanitizePathSegment(rawPath:gsub("%.", "__"))
+        if #base > 110 then
+            base = base:sub(1, 110)
+        end
+
+        local candidate = base .. ".lua"
+        local counter = 2
+        while usedNames[candidate:lower()] do
+            candidate = base .. "_" .. tostring(counter) .. ".lua"
+            counter += 1
+        end
+        usedNames[candidate:lower()] = true
+        return candidate
+    end
+
+    -- Adjust SearchBar width to make room for the Export button
+    local searchBar = page.Contents.SearchBar
+    searchBar.Size = UDim2.new(0.79, 0, searchBar.Size.Y.Scale, searchBar.Size.Y.Offset)
+
+    local exportButton = Instance.new("TextButton")
+    exportButton.Name = "ExportButton"
+    exportButton.Parent = page.Contents
+    exportButton.Position = UDim2.new(0.818, 0, searchBar.Position.Y.Scale, searchBar.Position.Y.Offset)
+    exportButton.Size = UDim2.new(0.166, 0, searchBar.Size.Y.Scale, searchBar.Size.Y.Offset)
+    exportButton.BackgroundColor3 = Color3.new(0, 0, 0)
+    exportButton.BackgroundTransparency = 0.7
+    exportButton.BorderSizePixel = 0
+    exportButton.Text = "Export"
+    exportButton.TextColor3 = Color3.new(1, 1, 1)
+    exportButton.TextScaled = true
+    exportButton.TextWrapped = true
+    exportButton.TextTransparency = 0.55
+    exportButton.FontFace = Font.new("rbxasset://fonts/families/Ubuntu.json", Enum.FontWeight.Medium, Enum.FontStyle.Normal, false)
+    exportButton.Active = false
+    exportButton.Selectable = false
+    exportButton.AutoButtonColor = false
+    exportButton.ZIndex = 2
+
+    local exportCorner = Instance.new("UICorner")
+    exportCorner.CornerRadius = UDim.new(0.2, 0)
+    exportCorner.Parent = exportButton
+
+    local exportStroke = Instance.new("UIStroke")
+    exportStroke.ApplyStrokeMode = Enum.ApplyStrokeMode.Border
+    exportStroke.Color = Color3.new(0.294118, 0.294118, 0.294118)
+    exportStroke.Thickness = 1
+    exportStroke.Transparency = 0.7
+    exportStroke.LineJoinMode = Enum.LineJoinMode.Round
+    exportStroke.Parent = exportButton
+
+    local exportPadding = Instance.new("UIPadding")
+    exportPadding.PaddingTop = UDim.new(0.2, 0)
+    exportPadding.PaddingBottom = UDim.new(0.2, 0)
+    exportPadding.PaddingLeft = UDim.new(0.08, 0)
+    exportPadding.PaddingRight = UDim.new(0.08, 0)
+    exportPadding.Parent = exportButton
+
+    -- Export location prompt modal
+    local exportOverlay = Instance.new("Frame")
+    exportOverlay.Name = "ExportOverlay"
+    exportOverlay.Parent = page
+    exportOverlay.Size = UDim2.fromScale(1, 1)
+    exportOverlay.Position = UDim2.fromScale(0, 0)
+    exportOverlay.BackgroundColor3 = Color3.new(0, 0, 0)
+    exportOverlay.BackgroundTransparency = 0.45
+    exportOverlay.BorderSizePixel = 0
+    exportOverlay.Visible = false
+    exportOverlay.Active = true
+    exportOverlay.ZIndex = 20
+
+    local modal = Instance.new("Frame")
+    modal.Name = "Modal"
+    modal.Parent = exportOverlay
+    modal.AnchorPoint = Vector2.new(0.5, 0.5)
+    modal.Position = UDim2.fromScale(0.5, 0.5)
+    modal.Size = UDim2.new(0.76, 0, 0.52, 0)
+    modal.BackgroundColor3 = Color3.fromRGB(16, 16, 18)
+    modal.BackgroundTransparency = 0.05
+    modal.BorderSizePixel = 0
+    modal.ZIndex = 21
+
+    local modalCorner = Instance.new("UICorner")
+    modalCorner.CornerRadius = UDim.new(0.06, 0)
+    modalCorner.Parent = modal
+
+    local modalStroke = Instance.new("UIStroke")
+    modalStroke.ApplyStrokeMode = Enum.ApplyStrokeMode.Border
+    modalStroke.Color = Color3.new(0.35, 0.35, 0.35)
+    modalStroke.Thickness = 1
+    modalStroke.Transparency = 0.4
+    modalStroke.Parent = modal
+
+    local modalTitle = Instance.new("TextLabel")
+    modalTitle.Name = "Title"
+    modalTitle.Parent = modal
+    modalTitle.Position = UDim2.new(0.05, 0, 0.06, 0)
+    modalTitle.Size = UDim2.new(0.9, 0, 0.14, 0)
+    modalTitle.BackgroundTransparency = 1
+    modalTitle.Text = "Export Scanned Scripts"
+    modalTitle.TextColor3 = Color3.new(1, 1, 1)
+    modalTitle.TextScaled = true
+    modalTitle.TextXAlignment = Enum.TextXAlignment.Left
+    modalTitle.FontFace = Font.new("rbxasset://fonts/families/Ubuntu.json", Enum.FontWeight.Bold, Enum.FontStyle.Normal, false)
+    modalTitle.ZIndex = 22
+
+    local modalDesc = Instance.new("TextLabel")
+    modalDesc.Name = "Description"
+    modalDesc.Parent = modal
+    modalDesc.Position = UDim2.new(0.05, 0, 0.21, 0)
+    modalDesc.Size = UDim2.new(0.9, 0, 0.11, 0)
+    modalDesc.BackgroundTransparency = 1
+    modalDesc.Text = "Outfile folder path (relative to executor workspace):"
+    modalDesc.TextColor3 = Color3.fromRGB(190, 190, 190)
+    modalDesc.TextScaled = true
+    modalDesc.TextXAlignment = Enum.TextXAlignment.Left
+    modalDesc.FontFace = Font.new("rbxasset://fonts/families/Ubuntu.json", Enum.FontWeight.Regular, Enum.FontStyle.Normal, false)
+    modalDesc.ZIndex = 22
+
+    local pathFrame = Instance.new("Frame")
+    pathFrame.Name = "PathBox"
+    pathFrame.Parent = modal
+    pathFrame.Position = UDim2.new(0.05, 0, 0.34, 0)
+    pathFrame.Size = UDim2.new(0.9, 0, 0.16, 0)
+    pathFrame.BackgroundColor3 = Color3.new(0, 0, 0)
+    pathFrame.BackgroundTransparency = 0.35
+    pathFrame.BorderSizePixel = 0
+    pathFrame.ZIndex = 22
+
+    local pathCorner = Instance.new("UICorner")
+    pathCorner.CornerRadius = UDim.new(0.2, 0)
+    pathCorner.Parent = pathFrame
+
+    local pathStroke = Instance.new("UIStroke")
+    pathStroke.ApplyStrokeMode = Enum.ApplyStrokeMode.Border
+    pathStroke.Color = Color3.new(0.35, 0.35, 0.35)
+    pathStroke.Thickness = 1
+    pathStroke.Transparency = 0.4
+    pathStroke.Parent = pathFrame
+
+    local pathInput = Instance.new("TextBox")
+    pathInput.Name = "Input"
+    pathInput.Parent = pathFrame
+    pathInput.Position = UDim2.new(0.03, 0, 0.1, 0)
+    pathInput.Size = UDim2.new(0.94, 0, 0.8, 0)
+    pathInput.BackgroundTransparency = 1
+    pathInput.Text = "Ketamine/Exports/" .. tostring(game.PlaceId)
+    pathInput.PlaceholderText = "e.g. Ketamine/Exports/MyGame"
+    pathInput.PlaceholderColor3 = Color3.new(0.6, 0.6, 0.6)
+    pathInput.TextColor3 = Color3.new(1, 1, 1)
+    pathInput.TextScaled = true
+    pathInput.TextXAlignment = Enum.TextXAlignment.Left
+    pathInput.ClearTextOnFocus = false
+    pathInput.FontFace = Font.new("rbxasset://fonts/families/Ubuntu.json", Enum.FontWeight.Regular, Enum.FontStyle.Normal, false)
+    pathInput.ZIndex = 23
+
+    local scopeMatchesOnly = false
+
+    local scopeAllBtn = Instance.new("TextButton")
+    scopeAllBtn.Name = "ScopeAll"
+    scopeAllBtn.Parent = modal
+    scopeAllBtn.Position = UDim2.new(0.05, 0, 0.54, 0)
+    scopeAllBtn.Size = UDim2.new(0.435, 0, 0.12, 0)
+    scopeAllBtn.BackgroundColor3 = Color3.fromRGB(43, 177, 255)
+    scopeAllBtn.BackgroundTransparency = 0.72
+    scopeAllBtn.BorderSizePixel = 0
+    scopeAllBtn.Text = "All scanned (0)"
+    scopeAllBtn.TextColor3 = Color3.new(1, 1, 1)
+    scopeAllBtn.TextScaled = true
+    scopeAllBtn.FontFace = Font.new("rbxasset://fonts/families/Ubuntu.json", Enum.FontWeight.Regular, Enum.FontStyle.Normal, false)
+    scopeAllBtn.ZIndex = 22
+
+    local scopeAllCorner = Instance.new("UICorner")
+    scopeAllCorner.CornerRadius = UDim.new(0.2, 0)
+    scopeAllCorner.Parent = scopeAllBtn
+
+    local scopeAllPadding = Instance.new("UIPadding")
+    scopeAllPadding.PaddingTop = UDim.new(0.18, 0)
+    scopeAllPadding.PaddingBottom = UDim.new(0.18, 0)
+    scopeAllPadding.Parent = scopeAllBtn
+
+    local scopeMatchesBtn = Instance.new("TextButton")
+    scopeMatchesBtn.Name = "ScopeMatches"
+    scopeMatchesBtn.Parent = modal
+    scopeMatchesBtn.Position = UDim2.new(0.515, 0, 0.54, 0)
+    scopeMatchesBtn.Size = UDim2.new(0.435, 0, 0.12, 0)
+    scopeMatchesBtn.BackgroundColor3 = Color3.new(1, 1, 1)
+    scopeMatchesBtn.BackgroundTransparency = 0.9
+    scopeMatchesBtn.BorderSizePixel = 0
+    scopeMatchesBtn.Text = "Matches only (0)"
+    scopeMatchesBtn.TextColor3 = Color3.fromRGB(200, 200, 200)
+    scopeMatchesBtn.TextScaled = true
+    scopeMatchesBtn.FontFace = Font.new("rbxasset://fonts/families/Ubuntu.json", Enum.FontWeight.Regular, Enum.FontStyle.Normal, false)
+    scopeMatchesBtn.ZIndex = 22
+
+    local scopeMatchesCorner = Instance.new("UICorner")
+    scopeMatchesCorner.CornerRadius = UDim.new(0.2, 0)
+    scopeMatchesCorner.Parent = scopeMatchesBtn
+
+    local scopeMatchesPadding = Instance.new("UIPadding")
+    scopeMatchesPadding.PaddingTop = UDim.new(0.18, 0)
+    scopeMatchesPadding.PaddingBottom = UDim.new(0.18, 0)
+    scopeMatchesPadding.Parent = scopeMatchesBtn
+
+    local statusLabel = Instance.new("TextLabel")
+    statusLabel.Name = "Status"
+    statusLabel.Parent = modal
+    statusLabel.Position = UDim2.new(0.05, 0, 0.68, 0)
+    statusLabel.Size = UDim2.new(0.9, 0, 0.1, 0)
+    statusLabel.BackgroundTransparency = 1
+    statusLabel.Text = ""
+    statusLabel.TextColor3 = Color3.fromRGB(190, 190, 190)
+    statusLabel.TextScaled = true
+    statusLabel.TextXAlignment = Enum.TextXAlignment.Left
+    statusLabel.FontFace = Font.new("rbxasset://fonts/families/Ubuntu.json", Enum.FontWeight.Regular, Enum.FontStyle.Normal, false)
+    statusLabel.ZIndex = 22
+
+    local cancelBtn = Instance.new("TextButton")
+    cancelBtn.Name = "Cancel"
+    cancelBtn.Parent = modal
+    cancelBtn.Position = UDim2.new(0.05, 0, 0.81, 0)
+    cancelBtn.Size = UDim2.new(0.435, 0, 0.13, 0)
+    cancelBtn.BackgroundColor3 = Color3.new(1, 1, 1)
+    cancelBtn.BackgroundTransparency = 0.88
+    cancelBtn.BorderSizePixel = 0
+    cancelBtn.Text = "Cancel"
+    cancelBtn.TextColor3 = Color3.new(1, 1, 1)
+    cancelBtn.TextScaled = true
+    cancelBtn.FontFace = Font.new("rbxasset://fonts/families/Ubuntu.json", Enum.FontWeight.Medium, Enum.FontStyle.Normal, false)
+    cancelBtn.ZIndex = 22
+
+    local cancelCorner = Instance.new("UICorner")
+    cancelCorner.CornerRadius = UDim.new(0.2, 0)
+    cancelCorner.Parent = cancelBtn
+
+    local cancelPadding = Instance.new("UIPadding")
+    cancelPadding.PaddingTop = UDim.new(0.18, 0)
+    cancelPadding.PaddingBottom = UDim.new(0.18, 0)
+    cancelPadding.Parent = cancelBtn
+
+    local confirmBtn = Instance.new("TextButton")
+    confirmBtn.Name = "Confirm"
+    confirmBtn.Parent = modal
+    confirmBtn.Position = UDim2.new(0.515, 0, 0.81, 0)
+    confirmBtn.Size = UDim2.new(0.435, 0, 0.13, 0)
+    confirmBtn.BackgroundColor3 = Color3.fromRGB(43, 177, 255)
+    confirmBtn.BackgroundTransparency = 0.65
+    confirmBtn.BorderSizePixel = 0
+    confirmBtn.Text = "Export"
+    confirmBtn.TextColor3 = Color3.new(1, 1, 1)
+    confirmBtn.TextScaled = true
+    confirmBtn.FontFace = Font.new("rbxasset://fonts/families/Ubuntu.json", Enum.FontWeight.Bold, Enum.FontStyle.Normal, false)
+    confirmBtn.ZIndex = 22
+
+    local confirmCorner = Instance.new("UICorner")
+    confirmCorner.CornerRadius = UDim.new(0.2, 0)
+    confirmCorner.Parent = confirmBtn
+
+    local confirmPadding = Instance.new("UIPadding")
+    confirmPadding.PaddingTop = UDim.new(0.18, 0)
+    confirmPadding.PaddingBottom = UDim.new(0.18, 0)
+    confirmPadding.Parent = confirmBtn
+
+    local function countEntries(tbl)
+        local n = 0
+        for _ in tbl do
+            n += 1
+        end
+        return n
+    end
+
+    local function refreshScopeUI()
+        local totalCount = countEntries(decompiled)
+        local matchCount = countEntries(matchedScripts)
+        scopeAllBtn.Text = ("All scanned (%d)"):format(totalCount)
+        scopeMatchesBtn.Text = ("Matches only (%d)"):format(matchCount)
+
+        if scopeMatchesOnly then
+            scopeAllBtn.BackgroundColor3 = Color3.new(1, 1, 1)
+            scopeAllBtn.BackgroundTransparency = 0.9
+            scopeAllBtn.TextColor3 = Color3.fromRGB(200, 200, 200)
+            scopeMatchesBtn.BackgroundColor3 = Color3.fromRGB(43, 177, 255)
+            scopeMatchesBtn.BackgroundTransparency = 0.72
+            scopeMatchesBtn.TextColor3 = Color3.new(1, 1, 1)
+        else
+            scopeAllBtn.BackgroundColor3 = Color3.fromRGB(43, 177, 255)
+            scopeAllBtn.BackgroundTransparency = 0.72
+            scopeAllBtn.TextColor3 = Color3.new(1, 1, 1)
+            scopeMatchesBtn.BackgroundColor3 = Color3.new(1, 1, 1)
+            scopeMatchesBtn.BackgroundTransparency = 0.9
+            scopeMatchesBtn.TextColor3 = Color3.fromRGB(200, 200, 200)
+        end
+    end
+
+    cons[#cons + 1] = scopeAllBtn.MouseButton1Click:Connect(function()
+        if isExporting then return end
+        scopeMatchesOnly = false
+        refreshScopeUI()
+    end)
+
+    cons[#cons + 1] = scopeMatchesBtn.MouseButton1Click:Connect(function()
+        if isExporting then return end
+        scopeMatchesOnly = true
+        refreshScopeUI()
+    end)
+
+    cons[#cons + 1] = exportButton.MouseButton1Click:Connect(function()
+        if not scanFinished or isExporting then return end
+        statusLabel.TextColor3 = Color3.fromRGB(190, 190, 190)
+        statusLabel.Text = canWriteFiles and "" or "Executor does not support writefile / makefolder."
+        refreshScopeUI()
+        exportOverlay.Visible = true
+    end)
+
+    cons[#cons + 1] = cancelBtn.MouseButton1Click:Connect(function()
+        if isExporting then return end
+        exportOverlay.Visible = false
+    end)
+
+    cons[#cons + 1] = confirmBtn.MouseButton1Click:Connect(function()
+        if not scanFinished or isExporting then return end
+        if not canWriteFiles then
+            statusLabel.TextColor3 = Color3.fromRGB(255, 110, 110)
+            statusLabel.Text = "Your executor does not support writefile / makefolder."
+            return
+        end
+
+        local folderPath, pathErr, parts = normalizeFolderPath(pathInput.Text)
+        if not folderPath then
+            statusLabel.TextColor3 = Color3.fromRGB(255, 110, 110)
+            statusLabel.Text = pathErr
+            return
+        end
+
+        local targets = { }
+        local sourceTable = scopeMatchesOnly and matchedScripts or decompiled
+        for scr in sourceTable do
+            if decompiled[scr] ~= nil then
+                targets[#targets + 1] = scr
+            end
+        end
+
+        if #targets == 0 then
+            statusLabel.TextColor3 = Color3.fromRGB(255, 195, 95)
+            statusLabel.Text = scopeMatchesOnly and "No matched scripts to export." or "No scanned scripts to export."
+            return
+        end
+
+        isExporting = true
+        setExportButtonState(false, "Exporting...")
+        confirmBtn.Active = false
+        confirmBtn.AutoButtonColor = false
+        cancelBtn.Active = false
+        cancelBtn.AutoButtonColor = false
+        statusLabel.TextColor3 = Color3.fromRGB(190, 190, 190)
+        statusLabel.Text = ("Creating folder '%s'..."):format(folderPath)
+
+        task.spawn(function()
+            local okFolder, folderErr = ensureFolderPath(parts)
+            if not okFolder then
+                statusLabel.TextColor3 = Color3.fromRGB(255, 110, 110)
+                statusLabel.Text = folderErr
+                isExporting = false
+                confirmBtn.Active = true
+                confirmBtn.AutoButtonColor = true
+                cancelBtn.Active = true
+                cancelBtn.AutoButtonColor = true
+                setExportButtonState(scanFinished, "Export")
+                return
+            end
+
+            local usedNames = { }
+            local manifest = {
+                PlaceId = game.PlaceId,
+                ExportedAt = os.date("!%Y-%m-%dT%H:%M:%SZ"),
+                Scope = scopeMatchesOnly and "matches" or "all",
+                TotalScripts = #targets,
+                Scripts = { }
+            }
+
+            local exported, failed = 0, 0
+            for idx, scr in targets do
+                local scriptPath = scr:IsDescendantOf(game) and "game." .. scr:GetFullName() or "(nil)[\"" .. scr.Name:gsub("\"", "\\\"") .. "\"]"
+                local fileName = buildScriptFileName(scr, usedNames)
+                local outPath = folderPath .. "/" .. fileName
+                local header = ("-- Path: %s\n-- ClassName: %s\n\n"):format(scriptPath, scr.ClassName)
+                local content = header .. tostring(decompiled[scr] or "")
+
+                local okWrite = pcall(getfenv().writefile, outPath, content)
+                if okWrite then
+                    exported += 1
+                    manifest.Scripts[#manifest.Scripts + 1] = {
+                        Name = scr.Name,
+                        ClassName = scr.ClassName,
+                        Path = scriptPath,
+                        File = fileName,
+                        Matches = matchedScripts[scr]
+                    }
+                else
+                    failed += 1
+                end
+
+                if idx % 20 == 0 or idx == #targets then
+                    statusLabel.Text = ("Exported %d / %d scripts..."):format(idx, #targets)
+                    task.wait()
+                end
+            end
+
+            pcall(getfenv().writefile, folderPath .. "/_manifest.json", http:JSONEncode(manifest))
+
+            statusLabel.TextColor3 = failed > 0 and Color3.fromRGB(255, 195, 95) or Color3.fromRGB(120, 235, 150)
+            statusLabel.Text = ("Done: %d exported, %d failed -> %s"):format(exported, failed, folderPath)
+            isExporting = false
+            confirmBtn.Active = true
+            confirmBtn.AutoButtonColor = true
+            cancelBtn.Active = true
+            cancelBtn.AutoButtonColor = true
+            setExportButtonState(scanFinished, "Export")
+        end)
+    end)
 
     local function keywordScan(scr, keywords)
         local _path = scr:IsDescendantOf(game) and "game." .. scr:GetFullName() or "(nil)[\"" .. scr.Name:gsub("\"", "\\\"") .. "\")"
@@ -8479,6 +8978,7 @@ return function(shared, page)
         end
 
         if matches > 0 then
+            matchedScripts[scr] = matches
             local tbl = (stuff[scr.ClassName] or stuff.LocalScript)
             local log = shared:AddButton(logg:Clone())
             log.Parent = logg.Parent
@@ -8526,7 +9026,9 @@ return function(shared, page)
         local function start()
             if started then return end
             started = true
-            
+            scanFinished = false
+            setExportButtonState(false, "Scanning...")
+
             task.spawn(function()
                 while scripts ~= decompil do
                     local max = math.max(#tostring(scripts), #tostring(decompil))
@@ -8535,6 +9037,9 @@ return function(shared, page)
 
                     task.wait()
                 end
+
+                scanFinished = true
+                setExportButtonState(true, "Export")
 
                 page.Loading:TweenPosition(UDim2.fromScale(0, 1), nil, nil, 1, true)
                 page.Contents:TweenSize(UDim2.fromScale(1, 1), nil, nil, 1, true)
@@ -8547,7 +9052,7 @@ return function(shared, page)
             page.Loading.Start.Visible = false
             page.Loading.TextLabel.Visible = true
             page.Loading.CanvasGroup.Visible = true
-            
+
             for i, v in (getfenv().getnilinstances and getfenv().getnilinstances() or { }) do
                 task.spawn(dec, v)
 
@@ -8578,7 +9083,7 @@ return function(shared, page)
 
             decompil += 1
         end
-        
+
         page.Loading.Start.MouseButton1Click:Connect(start)
     end)
 
@@ -8605,6 +9110,7 @@ return function(shared, page)
         end
 
         table.clear(logs)
+        table.clear(matchedScripts)
 
         if text:gsub(" ", ""):gsub("\t", ""):gsub("\r", ""):gsub("\n", "") ~= "" then
             local keywords = text:gsub("; ", ";"):split(";")
@@ -8736,7 +9242,7 @@ local function convertArg(arg, indent)
             elseif #arg == 36 and arg:sub(9, 9) == "-" and arg:sub(14, 14) == "-" and arg:sub(19, 19) == "-" and arg:sub(24, 24) == "-" then
                 return "game:GetService(\"HttpService\"):GenerateGUID(false) --[[" .. arg .. "]]"
             end
-            
+
             return "\"" .. normalize(arg) .. "\""
         end
     elseif t == "number" then
@@ -8759,7 +9265,7 @@ local function convertArg(arg, indent)
         elseif math.abs(time() - arg) <= 2.5 and math.floor(arg) ~= arg then
             return "time() --[[" .. arg .. "]]"
         end
-        
+
         return tostring(arg)
     elseif t == "boolean" or t == "nil" then
         return tostring(arg)
@@ -8827,15 +9333,15 @@ local function convertArg(arg, indent)
         local s1 = buffer.tostring(arg)
         local s2 = ""
         local allZeros = true
-        
+
         for i = 1, #s1 do
             local v = s1:sub(i, i)
             local byte = string.byte(v)
-            
+
             if byte ~= 0 then
                 allZeros = false
             end
-            
+
             if byte <= 31 or byte >= 127 then
                 if byte == 10 then
                     s2 ..= "\\n"
@@ -8850,11 +9356,11 @@ local function convertArg(arg, indent)
                 s2 ..= v:gsub("\"", "\\\"")
             end
         end
-        
+
         if allZeros then
             return "buffer.create(" .. #s1 .. ")"
         end
-        
+
         return "buffer.fromstring(\"" .. s2 .. "\")"
     elseif t == "Instance" then
         return getPath(arg)
@@ -8879,7 +9385,7 @@ local function isArray(tbl)
     if typeof(tbl) ~= "table" then
         return false
     end
-    
+
     local isArray = true
     local allValid = true
     local count = 0
@@ -8913,14 +9419,14 @@ local function isArray(tbl)
             end
         end
     end
-    
+
     return isArray, allValid, count
 end
 
 local parsed = { }
 function tostr(tbl, indent)
     indent = tonumber(indent) or 0
-    
+
     local indentStr = string.rep("    ", math.max(indent, 0))
     local indentStrNext = string.rep("    ", math.max(indent, 0) + 1)
 
@@ -8929,7 +9435,7 @@ function tostr(tbl, indent)
     elseif table.find(parsed, tbl) then
         return "{ --[[ recursive ]] }"
     end
-    
+
     table.insert(parsed, tbl)
 
     local isArray, allValid, count = isArray(tbl)
@@ -8973,7 +9479,7 @@ return {
     CreateArguments = function(tbl)
         local isArray = isArray(tbl)
         local str = tostr(tbl)
-        
+
         table.clear(parsed)
 
         if isArray then
@@ -9060,11 +9566,11 @@ metatable = setmetatable({ }, {
 
         if index == "Values" then
             local vals = { }
-            
+
             for _, v in settings do
                 vals[#vals+1] = { v[1], v[2] }
             end
-            
+
             return vals
         elseif index == "Event" or index == "Signal" or index == "Changed" then
             return event.Event
@@ -9093,7 +9599,7 @@ metatable = setmetatable({ }, {
         if setting[3] then
             task.spawn(setting[3], val, setting[4])
         end
-        
+
         local auto = find("Auto_load_settings")
         if auto and auto[2] then
             if files then
@@ -9130,9 +9636,9 @@ if files then
             end
         end
     end})
-    
+
     table.insert(settings, 1, {"SEPARATOR", "Saves"})
-    
+
     local success, value = pcall(getfenv().readfile, "Ketamine/Settings.bool")
     if success then
         task.delay(5, function()
@@ -9205,19 +9711,19 @@ local shared = {
                 end
             end
         end
-        
+
         return tbl
     end,
     Clipboard = getfenv().toclipboard or getfenv().setclipboard or function(text)
         local ui = Instance.new("ScreenGui", game:GetService("CoreGui"))
         task.delay(1, ui.Destroy, ui)
-        
+
         local tb = Instance.new("TextBox", ui)
         tb.Size = UDim2.fromOffset(1, 1)
         tb.BackgroundTransparency = 1
         tb.TextTransparency = 1
         tb.Text = text
-        
+
         tb:CaptureFocus()
 
         for i=1, 2 do game:GetService("RunService").RenderStepped:Wait() end
@@ -9227,7 +9733,7 @@ local shared = {
         pressKey(true, "C")
         pressKey(false, "C")
         pressKey(false, "LeftControl")
-        
+
         tb:ReleaseFocus()
     end,
     IsCSpy = function(self, obj)
@@ -9252,7 +9758,7 @@ local shared = {
         button.MouseButton1Up:Connect(function()
             cont.BackgroundTransparency = source + (In and 0.025 or 0)
         end)
-        
+
         return button
     end
 }
@@ -9296,10 +9802,10 @@ return function(shared, page)
             cons[#cons+1] = instance.MouseButton1Click:Connect(function()
                 settings[setting] = not settings[setting]
             end)
-            
+
             shared.Settings.Event:Connect(updateState)
         end,
-        
+
         table = function(instance, setting)
             local data = settings.Find(setting)[2]
             local val = data[1]
@@ -9318,14 +9824,14 @@ return function(shared, page)
             local dragging = false
 
             cons[#cons+1] = sliderDrag.InputBegan:Connect(function(input)
-                if input.UserInputType == Enum.UserInputType.MouseButton1 or input.UserInputType == Enum.UserInputType.Touch then 
-                    dragging = true 
-                end 
+                if input.UserInputType == Enum.UserInputType.MouseButton1 or input.UserInputType == Enum.UserInputType.Touch then
+                    dragging = true
+                end
             end)
-            cons[#cons+1] = sliderDrag.InputEnded:Connect(function(input) 
-                if input.UserInputType == Enum.UserInputType.MouseButton1 or input.UserInputType == Enum.UserInputType.Touch then 
-                    dragging = false 
-                end 
+            cons[#cons+1] = sliderDrag.InputEnded:Connect(function(input)
+                if input.UserInputType == Enum.UserInputType.MouseButton1 or input.UserInputType == Enum.UserInputType.Touch then
+                    dragging = false
+                end
             end)
 
             local newVal
@@ -9341,7 +9847,7 @@ return function(shared, page)
             end
 
             cons[#cons+1] = game:GetService("UserInputService").InputChanged:Connect(function(input)
-                if dragging and (input.UserInputType == Enum.UserInputType.MouseMovement or Enum.UserInputType.Touch) then 
+                if dragging and (input.UserInputType == Enum.UserInputType.MouseMovement or Enum.UserInputType.Touch) then
                     local sizeScale = math.clamp((input.Position.X - sliderBar.Parent.AbsolutePosition.X) / sliderBar.Parent.AbsoluteSize.X, 0, 1)
                     local pval = prevVal
                     set(min + ((max - min) * sizeScale))
@@ -9364,11 +9870,11 @@ return function(shared, page)
 
     local prevSeparator = false
     local separators = shared:AddObject({ })
-    
+
     for _, v in settings.Values do
         local i = v[1]
         local v = v[2]
-        
+
         if i ~= "SEPARATOR" then
             if settingTypes[typeof(v)] and page:FindFirstChild(typeof(v)) then
                 local obj = page:FindFirstChild(typeof(v)):Clone()
@@ -9376,7 +9882,7 @@ return function(shared, page)
                 obj.Name = i
                 obj.Label.Text = i:gsub("_", " ")
                 obj.Visible = true
-                
+
                 if prevSeparator then
                     obj.Frame:Destroy()
                     prevSeparator = false
@@ -9387,18 +9893,18 @@ return function(shared, page)
             end
         else
             prevSeparator = true
-            
+
             local obj = page.Separator:Clone()
             obj.Parent = page
             obj.Name = v
             obj.Label.Text = v
             obj.Visible = true
             obj.FrameRight.Size = UDim2.new(0.94 - (#v * 0.01), 0, 0, 1)
-            
+
             table.insert(separators, obj)
         end
     end
-    
+
     shared.SidePanelEvent.Event:Connect(function(visible)
         for _, obj in separators do
             obj.FrameRight:TweenSize(UDim2.new(0.96 - (#obj.Name * (visible and 0.01 or 0.0125)), 0, 0, 1), nil, nil, 0.15, true)
@@ -9411,7 +9917,7 @@ end
         local script = objects["Instance16"];
 return function(shared, page)
     local cons = shared.Connections
-    
+
     local log = page.Changelogs.Log
     log.Visible = false
 
@@ -9422,21 +9928,21 @@ return function(shared, page)
         log.Text = "<b>" .. version .. "</b> - " .. text
         log.Visible = true
         log.Name = version
-        
+
         cons[#cons + 1] = log:GetPropertyChangedSignal("AbsoluteSize"):Connect(function()
             log.Size = UDim2.new(1, 0, 0, log.TextBounds.Y)
         end)
-        
+
         log.Size = UDim2.new(1, 0, 0, log.TextBounds.Y)
         log.LayoutOrder = maxBit32 - ((tonumber(version) - 1) * 100)
-        
+
         return log
     end
-    
+
     for _, log in shared.Changelogs do
         addLog(unpack(log))
     end
-    
+
     log:Destroy()
 end
     end;
@@ -9665,7 +10171,7 @@ Lib.CheckMouseInGui = function(gui)
     Main.Mouse = Main.Mouse or plr and plr:GetMouse()
     local mouse = Main.Mouse
     local guiPosition = gui.AbsolutePosition
-    local guiSize = gui.AbsoluteSize    
+    local guiSize = gui.AbsoluteSize
 
     return mouse.X >= guiPosition.X and mouse.X < guiPosition.X + guiSize.X and mouse.Y >= guiPosition.Y and mouse.Y < guiPosition.Y + guiSize.Y
 end
@@ -9740,7 +10246,7 @@ Lib.Signal = (function()
     end
 
     funcs.Connect = function(self,func)
-        if type(func) ~= "function" then error("Attempt to connect a non-function") end        
+        if type(func) ~= "function" then error("Attempt to connect a non-function") end
         local con = {
             Signal = self,
             Func = func,
@@ -9952,7 +10458,7 @@ Lib.ScrollBar = (function()
             local lastThumbPos = nil
 
             buttonPress = false
-            thumbFramePress = false            
+            thumbFramePress = false
             thumbPress = true
             scrollThumb.BackgroundTransparency = 0
             local mouseOffset = mouse[dir] - scrollThumb.AbsolutePosition[dir]
@@ -10006,7 +10512,7 @@ Lib.ScrollBar = (function()
                 end
             end
 
-            thumbPress = false            
+            thumbPress = false
             thumbFramePress = true
             doTick()
             local thumbFrameTick = tick()
@@ -10217,7 +10723,7 @@ Lib.CodeFrame = (function()
 
     local keywords = {
         ["and"] = true,
-        ["break"] = true, 
+        ["break"] = true,
         ["do"] = true,
         ["else"] = true,
         ["elseif"] = true,
@@ -10355,7 +10861,7 @@ Lib.CodeFrame = (function()
 
                     if sel2Y < selY or (sel2Y == selY and sel2X < selX) then
                         obj.SelectionRange = {{sel2X,sel2Y},{selX,selY}}
-                    else                        
+                    else
                         obj.SelectionRange = {{selX,selY},{sel2X,sel2Y}}
                     end
 
@@ -10488,7 +10994,7 @@ Lib.CodeFrame = (function()
         local leftSub = lines[selY+1]:sub(selX+1)
         local rightSub = lines[sel2Y+1]:sub(1,sel2X)
 
-        local result = leftSub.."\n" 
+        local result = leftSub.."\n"
         for i = selY+1,sel2Y-1 do
             result = result..lines[i+1].."\n"
         end
@@ -10746,7 +11252,7 @@ Lib.CodeFrame = (function()
         return 0
     end
 
-    funcs.SetEditing = function(self,on,input)            
+    funcs.SetEditing = function(self,on,input)
         self:UpdateCursor(input)
 
         if on then
@@ -10796,7 +11302,7 @@ Lib.CodeFrame = (function()
 
     funcs.UpdateCursor = function(self,input)
         local linesFrame = self.GuiElems.LinesFrame
-        local cursor = self.GuiElems.Cursor            
+        local cursor = self.GuiElems.Cursor
         local hSize = math.max(0,linesFrame.AbsoluteSize.X)
         local vSize = math.max(0,linesFrame.AbsoluteSize.Y)
         local maxLines = math.ceil(vSize / self.FontSize)
@@ -11300,7 +11806,7 @@ Lib.CodeFrame = (function()
         end
 
         self.MaxTextCols = maxCols
-        self:UpdateView()    
+        self:UpdateView()
         self.Text = table.concat(self.Lines,"\n")
         self:MapNewLines()
         self:PreHighlight()
@@ -11462,7 +11968,7 @@ return function(shared, page)
         page.Parent.Parent.Buttons.Holder.List[page.Name].Visible = false
         return
     end
-    
+
     local cons = shared.Connections
     local hooks = shared.HookFunction -- custom safe hooks
     local settings = shared.Settings
@@ -11516,7 +12022,7 @@ return function(shared, page)
             protocol = "unknown"
             url = realUrl
         end
-        
+
         if ignore[url] or settings.Ignore_spammy_logs and (tonumber(logSpeed[url]) or 0) > limit then return end
 
         local log = shared:AddButton(logExample:Clone())
@@ -11708,7 +12214,7 @@ return function(shared, page)
     local cons = shared.Connections
     local hooks = shared.HookFunction -- custom safe hooks
     local settings = shared.Settings
-    
+
     local codeBox = shared.CodeBox(page.Contents.To.TextBox, shared.UseEnv)
     codeBox.Text = "Welcome to Ketamine - Remote Spy!\n-- Waiting for Remotes --"
 
@@ -11721,7 +12227,7 @@ return function(shared, page)
     local hooksAvailable = type(getfenv().hookmetamethod) == "function"
         and type(getfenv().hookfunction) == "function"
         and type(getfenv().getnamecallmethod) == "function"
-    
+
     if not hooksAvailable then
         codeBox.Text = "Welcome to CSpy - Remote Spy!\n-- Waiting for Remotes --\n\n--[[\n    Why Outcoming mode is unavailable?\n\n    -- -- -- -- --\n\n    Your executor is missing one or more of these functions:\n    hookmetamethod, hookfunction, getnamecallmethod\n]]--"
     end
@@ -11768,7 +12274,7 @@ return function(shared, page)
     local hookArgs = shared:AddObject({ })
     local logSpeed = shared:AddObject({ })
     local limit = 4
-    
+
     local function appendLog() -- never call that function inside the hooked function, because it will lack capabilities and cause an error
         if #logStack == 0 then return end
 
@@ -11787,10 +12293,10 @@ return function(shared, page)
             local log = table.remove(logs[s], #logs[s])
             log:Destroy()
         end
-        
+
         local sArgs = "-- Failed to convert arguments to string (somehow)"
         local path = shared.ToString.ToString(event)
-        
+
         if not settings.Create_arguments_as_variable then
             if not from then
                 sArgs = "-- " .. event.ClassName .. "\n\n" .. (event:IsA("RemoteFunction") and "local result = " .. path .. ":InvokeServer" or path .. ":FireServer") .. shared.ToString.CreateArguments(args)
@@ -11805,15 +12311,15 @@ return function(shared, page)
                 sArgs = "-- " .. event.ClassName .. "\n\nlocal args = " .. shared.ToString.ToString(args, -1) .. "\n\n" .. (event:IsA("RemoteFunction") and "getcallbackvalue(" .. path .. ", \"OnClientInvoke\")(unpack(args))" or "firesignal(" .. path .. ".OnClientEvent, unpack(args))")
             end
         end
-        
+
         local eArgs, changes = sArgs:gsub(shared.ToString.EscapePattern("game:GetService(\"HttpService\")"), "http")
         if changes >= 2 then
             local split = eArgs:split("\n")
             table.insert(split, 3, "local http = game:GetService(\"HttpService\")")
-            
+
             sArgs = table.concat(split, "\n")
         end
-        
+
         if settings.Create_event_as_variable then
             local split = sArgs:gsub(shared.ToString.EscapePattern(path), "object"):split("\n")
             table.insert(split, 3, "local object = " .. path)
@@ -11833,9 +12339,9 @@ return function(shared, page)
                     log.Contents.Selection.BackgroundTransparency = 1
                 end
             end
-            
+
             log.Contents.Selection.BackgroundTransparency = 0.9
-            
+
             selection[1] = event
             selection[2] = from
             selection[3] = args
@@ -11843,10 +12349,10 @@ return function(shared, page)
             selection[5] = caller
 
             print(selection[5])
-            
+
             codeBox.Text = sArgs
         end)
-        
+
         order -= 1
 
         if event:IsA("RemoteFunction") then
@@ -11856,7 +12362,7 @@ return function(shared, page)
             end
         end
     end
-    
+
     task.spawn(function()
         while task.wait(5) do
             for i in logSpeed do
@@ -11879,14 +12385,14 @@ return function(shared, page)
 
         append(logStack, name, event, from, args, caller or false, got or false)
     end
-    
+
     local checkcaller = getfenv().checkcaller or function()
         return true
     end
 
     local caller
     local getcaller = getfenv().getcallingscript
-    
+
     local function callcheck()
         local caller = checkcaller()
         if settings.Log_executor_function_calls == 1 and not caller or settings.Log_executor_function_calls == 2 or settings.Log_executor_function_calls == 3 and caller then
@@ -11895,7 +12401,7 @@ return function(shared, page)
 
         return false
     end
-    
+
     task.spawn(function()
         local setUp = shared:AddObject({ })
         local getcb = getfenv().getcallbackvalue
@@ -11903,7 +12409,7 @@ return function(shared, page)
         local function setup(instance: Instance)
             if not instance or setUp[instance] then return end
             setUp[instance] = true
-            
+
             if instance:IsA("RemoteEvent") or instance:IsA("UnreliableRemoteEvent") then
                 cons[#cons + 1] = instance.OnClientEvent:Connect(function(...)
                     if settings.Log_executor_function_calls <= 2 then
@@ -11916,7 +12422,7 @@ return function(shared, page)
                     hooks.HookFunction(value, function(old, ...)
                         if settings.Log_executor_function_calls <= 2 then
                             local got = shared:AddObject({ })
-                            
+
                             addLogToStack(instance, true, shared:AddObject({ ... }), nil, got)
                             append(got, { old(...) })
 
@@ -11939,7 +12445,7 @@ return function(shared, page)
                 task.spawn(setup, v)
             end
         end
-        
+
         for _, v in game:GetDescendants() do
             task.spawn(setup, v)
         end
@@ -11960,11 +12466,11 @@ return function(shared, page)
             local fireServer = hooks.HookFunction(Instance.new("RemoteEvent").FireServer, function(old, self, ...)
                 local cllr = caller
                 caller = nil
-                
+
                 if typeof(self) ~= "Instance" or self.ClassName ~= "RemoteEvent" then
                     return old(self, ...)
                 end
-                
+
                 local args = shared:AddObject({ ... })
                 local newArgs = hookArgs[self] or hookArgs[self.Name]
                 if newArgs then
@@ -11988,7 +12494,7 @@ return function(shared, page)
                 if typeof(self) ~= "Instance" or self.ClassName ~= "UnreliableRemoteEvent" then
                     return old(self, ...)
                 end
-                
+
                 local args = shared:AddObject({ ... })
                 local newArgs = hookArgs[self] or hookArgs[self.Name]
                 if newArgs then
@@ -12029,7 +12535,7 @@ return function(shared, page)
                     end
 
                     append(got, { old(self, unpack(args)) })
-                    
+
                     return unpack(got[1])
                 else
                     if callcheck() then
@@ -12037,20 +12543,20 @@ return function(shared, page)
                     end
                 end
             end)
-            
+
             local getnamecall = getfenv().getnamecallmethod
             hooks.HookMetaMethod("__namecall", function(old, self, ...)
                 if typeof(self) ~= "Instance" then
                     return old(self, ...)
                 end
-                
+
                 local method = getnamecall()
                 method = method:sub(1, 1):upper() .. method:sub(2)
-                
+
                 if getcaller then
                     caller = getcaller()
                 end
-                
+
                 if method == "FireServer" and self.ClassName == "RemoteEvent" then
                     return fireServer(self, ...)
                 elseif method == "FireServer" and self.ClassName == "UnreliableRemoteEvent" then
@@ -12058,23 +12564,23 @@ return function(shared, page)
                 elseif method == "InvokeServer" and self.ClassName == "RemoteFunction" then
                     return invokeServer(self, ...)
                 end
-                
+
                 return old(self, ...)
             end)
         end)
     else
         page.Buttons.To.Label.Text = "Outcoming [Unavailable]"
     end
-    
+
     local button = page.Contents.Buttons.Button
     button.Visible = false
-    
+
     local function addButton(text, callback)
         local button = button:Clone()
         button.Parent = page.Contents.Buttons
         button.Visible = true
         button.Name = text
-        
+
         if typeof(text) == "string" and text ~= "" then
             shared:AddButton(button)
 
@@ -12087,10 +12593,10 @@ return function(shared, page)
             button.Contents:Destroy()
             button.Separator.Visible = true
         end
-        
+
         return button
     end
-    
+
     local clipboard = shared.Clipboard
     addButton("Copy code to clipboard", function()
         clipboard(codeBox.Text)
@@ -12143,7 +12649,7 @@ return function(shared, page)
             block[selection[1].Name] = true
         end
     end)
-    
+
     addButton("Clear logs", function()
         for _, log in logs.From do
             log:Destroy()
@@ -12153,7 +12659,7 @@ return function(shared, page)
             log:Destroy()
         end
 
-        table.clear(logs.From)        
+        table.clear(logs.From)
         table.clear(logs.To)
     end)
 
@@ -12173,7 +12679,7 @@ return function(shared, page)
             codeBox.Text = "local script = " .. shared.ToString.ToString(selection[5]) .. "\n" .. getfenv().decompile(selection[5])
         end
     end)
-    
+
     local hooking = shared:AddObject({ false })
     addButton("Hook args [Object]", function(button)
         if hooking[1] and hooking[1] ~= button.Name then return end
@@ -12207,20 +12713,20 @@ return function(shared, page)
             hooking[3] = nil
         end
     end)
-    
+
     addButton("Hook args [Name]", function(button)
         if hooking[1] and hooking[1] ~= button.Name then return end
-        
+
         if not hooking[1] and selection[1] then
             hooking[1] = button.Name
             hooking[2] = selection[1]
             hooking[3] = codeBox.Text
-            
+
             button.Contents.Label.Text = "HOOK"
             codeBox.Text = "return " .. shared.ToString.ToString(selection[3], -1)
         elseif hooking[1] then
             button.Contents.Label.Text = button.Name
-            
+
             local su, func = pcall(loadstring, codeBox.Text)
             if su then
                 local s, hookedResult = pcall(func)
@@ -12232,7 +12738,7 @@ return function(shared, page)
             else
                 hookArgs[hooking[2].Name] = nil
             end
-            
+
             codeBox.Text = hooking[3]
 
             hooking[1] = false
@@ -12280,7 +12786,7 @@ return function(shared)
             return newl(newc(hooked))
         end
     end
-    
+
     local loggedMetaMethod = false
     return shared:AddObject({
         HookFunction = function(target, new)
@@ -12303,7 +12809,7 @@ return function(shared)
                         break
                     end
                 end
-                
+
                 if found then
                     local found = table.remove(hooks, found)
                     getfenv().hookfunction(found[2], found[3])
@@ -12317,13 +12823,13 @@ return function(shared)
             local function hooked(...)
                 return new(old, ...)
             end
-            
+
             old = getfenv().hookmetamethod(game, method, safeClosure(pcall, hooked)) -- used pcall as random C closure; pcall was not affected
             if not loggedMetaMethod then
                 loggedMetaMethod = true
                 table.insert(hooks, shared:AddObject({ "MM", method, old }))
             end
-            
+
             -- we don't need to return function
         end
     })
@@ -12340,9 +12846,9 @@ return function(shared, page)
         page.Parent.Parent.Buttons.Holder.List[page.Name].Visible = false
         return
     end
-    
+
     local enumName = enumerate == getfenv().getreg and "getreg" or "getgc"
-    
+
     local cons = shared.Connections
     local settings = shared.Settings
 
@@ -12355,12 +12861,12 @@ return function(shared, page)
 
     local logg = page.Contents.View.ScanResults.List.Log
     logg.Visible = false
-    
+
     local path, object
     local logs = { }
-    
+
     local getResults, enumObj
-    
+
     function enumObj(text, v, enumerated, res, depth)
         depth = depth or 0
         if depth > 5 then return end
@@ -12379,7 +12885,7 @@ return function(shared, page)
             while pos <= len do
                 local found = str:find(text, pos, true)
                 if not found then break end
-                
+
                 matches = matches + 1
                 pos = found + searchLen
             end
@@ -12390,11 +12896,11 @@ return function(shared, page)
                 task.spawn(enumObj, text, k, enumerated, res, depth + 1)
                 task.spawn(enumObj, text, val, enumerated, res, depth + 1)
             end
-            
+
             --task.wait()
         elseif typeof(v) == "function" then
             local funcName = debug.info(v, "n") or ""
-            
+
             local pos = 1
             while pos <= #funcName do
                 local found = funcName:find(text, pos, true)
@@ -12424,28 +12930,28 @@ return function(shared, page)
         return res
     end
 
-    
+
     local function updateView(obj)
         path = tostring(obj)
         object = obj
-        
+
         if typeof(obj) == "function" then
             local name = debug.info(obj, "n") or ""
             if name == "" then
                 name = "No name"
             end
-            
+
             local s, source = pcall(getfenv, obj)
             if typeof(source) == "table" then
                 source = source.script
             end
-            
+
             if typeof(source) == "Instance" then
                 source = shared.ToString.GetPath(source)
             else
                 source = "No source"
             end
-            
+
             local closureType = debug.info(obj, "s") == "[C]" and "C closure" or "Lua closure"
             codeBox.Text = "--[[\n\tObject: " .. path .. "\n\tType: function\n\tName: " .. name .. "\n\tClosure type: "
                 .. closureType .. "\n\tSource: " .. source .. (debug.getconstants and "\n\tFunction constants: "
@@ -12454,13 +12960,13 @@ return function(shared, page)
             codeBox.Text = "--[[\n\tObject: " .. path .. "\n\tType: " .. typeof(obj) .. "\n\tContents: " .. shared.ToString.ToString(obj) .. "\n]]--"
         end
     end
-    
+
     local function scan(text)
         local res = getResults(text, enumerate(true), { })
         for _, v in res do
             table.insert(shared.CSpyObjects, v)
         end
-        
+
         for _, v in res do
             local log = shared:AddButton(logg:Clone())
             log.Parent = logg.Parent
@@ -12620,7 +13126,7 @@ for i, v in script.Parent.Main.Contents.Buttons.Holder.List:GetChildren() do
             tweenService:Create(v, TweenInfo.new(0.35), {BackgroundTransparency = 0.95}),
             tweenService:Create(v, TweenInfo.new(0.35), {BackgroundTransparency = 1})
         }
-        
+
         cons[#cons+1] = v.MouseButton1Click:Connect(function()
             switchPage(v.Name)
         end)
@@ -12667,7 +13173,7 @@ function switchPage(name)
 
     for i, v in tweens do
         v[i == name and 1 or 2]:Play()
-        
+
         if script.Parent.Main.Contents.Pages:FindFirstChild(i) then
             script.Parent.Main.Contents.Pages[i].Visible = i == name
         end
@@ -12687,15 +13193,15 @@ end
 local visible = true
 local function show()
     visible = true
-    
+
     shared.SidePanelEvent:Fire(true)
-    
+
     script.Parent.Main.Contents.Buttons:TweenSize(UDim2.fromScale(0.2, 0.95), nil, nil, 0.5, true)
     script.Parent.Main.Contents.Buttons.Holder.List:TweenPosition(UDim2.fromScale(0, 0), nil, nil, 0.5, true)
     script.Parent.Main.Contents.Pages:TweenSizeAndPosition(UDim2.fromScale(0.8, 1), UDim2.fromScale(0.2, 0), nil, nil, 0.5, true)
-    
+
     task.wait(0.3)
-    
+
     if visible then
         for i, v in script.Parent.Main.Contents.Buttons.Holder.List:GetChildren() do
             if v then
@@ -12711,13 +13217,13 @@ end
 
 local function hide()
     visible = false
-    
+
     script.Parent.Main.Contents.Buttons:TweenSize(UDim2.fromScale(0.075, 0.95), nil, nil, 0.5, true)
     script.Parent.Main.Contents.Buttons.Holder.List:TweenPosition(UDim2.fromScale(0.325, 0), nil, nil, 0.5, true)
     script.Parent.Main.Contents.Pages:TweenSizeAndPosition(UDim2.fromScale(0.925, 1), UDim2.fromScale(0.075, 0), nil, nil, 0.5, true)
-    
+
     shared.SidePanelEvent:Fire(false)
-    
+
     for i, v in script.Parent.Main.Contents.Buttons.Holder.List:GetChildren() do
         if v then
             if v:IsA("TextButton") then
@@ -12789,22 +13295,22 @@ local cooldown = false
 
 local function minimize()
     if cooldown or isMinimized then return end
-    
+
     isMinimized = true
     cooldown = true
-    
+
     tweenService:Create(script.Parent.Main.Overlay, TweenInfo.new(0.5), {BackgroundTransparency = 0}):Play()
-    
+
     task.wait(0.5)
 
     script.Parent.Main.Contents.Visible = false
     script.Parent.Main.TopbarZone.Visible = false
-    
+
     tweenService:Create(script.Parent.UIAspectRatioConstraint, TweenInfo.new(1, Enum.EasingStyle.Exponential, Enum.EasingDirection.Out), {AspectRatio = 1}):Play()
     script.Parent:TweenSize(UDim2.fromScale(0.01, 0.01), Enum.EasingDirection.In, Enum.EasingStyle.Sine, 1, true)
-    
+
     task.wait(1)
-    
+
     script.Parent.Visible = false
 
     isMinimized = true
@@ -12822,7 +13328,7 @@ local function maximize()
 
     isMinimized = false
     cooldown = true
-    
+
     script.Parent.Visible = true
     script.Parent.Main.Overlay.Visible = false
     script.Parent.Main.Contents.Visible = false
@@ -12874,10 +13380,10 @@ cons[#cons+1] = script.Parent.Main.TopbarZone.Buttons.Close.MouseButton1Click:Co
 
         task.spawn(getfenv().writefile, "Ketamine/Settings.json", http:JSONEncode(saveFile))
     end
-    
+
     shared.OnCloseEvent:Fire()
     shared.Global[shared._idx] = nil
-    
+
     minimize()
     script.Parent:Destroy()
     for i, v in cons do

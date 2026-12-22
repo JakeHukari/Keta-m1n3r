@@ -1,4 +1,5 @@
--- KETAMINE
+-- KETA-M1N3R (Fork of Ketamine)
+-- Original project: Ketamine by InfernusScripts (https://github.com/InfernusScripts | New account: https://github.com/Its-Kawi)
 -- [[ GENERATED WITH InfernoHub/Scriptify STUDIO PLUGIN ]] --
 -- Scriptify Version: 1.0
 
@@ -8240,7 +8241,7 @@ return function(shared, page)
     pathInput.Size = UDim2.new(0.94, 0, 0.8, 0)
     pathInput.BackgroundTransparency = 1
     pathInput.Text = "KetaM1n3r/Exports/" .. tostring(game.PlaceId)
-    pathInput.PlaceholderText = "e.g. Ketamine/Exports/MyGame"
+    pathInput.PlaceholderText = "e.g. KetaM1n3r/Exports/MyGame"
     pathInput.PlaceholderColor3 = Color3.new(0.6, 0.6, 0.6)
     pathInput.TextColor3 = Color3.new(1, 1, 1)
     pathInput.TextScaled = true
@@ -15200,7 +15201,7 @@ do
             mPathInput.Size = UDim2.new(0.94, 0, 0.8, 0)
             mPathInput.BackgroundTransparency = 1
             mPathInput.Text = "KetaM1n3r/AssetExports/" .. tostring(game.PlaceId)
-            mPathInput.PlaceholderText = "e.g. Ketamine/AssetExports/Models"
+            mPathInput.PlaceholderText = "e.g. KetaM1n3r/AssetExports/Models"
             mPathInput.PlaceholderColor3 = Color3.new(0.6, 0.6, 0.6)
             mPathInput.TextColor3 = Color3.new(1, 1, 1)
             mPathInput.TextScaled = true
@@ -15859,19 +15860,35 @@ do
         topbar.Title.FontFace = Font.new("rbxasset://fonts/families/Ubuntu.json", Enum.FontWeight.Bold, Enum.FontStyle.Normal, false)
     end
 
-    -- Replace with your hosted image URL / rbxassetid:// once published
     local LOGO_PATH = "keta-m1n3r-logo.png"
+    local LOGO_URL = "https://raw.githubusercontent.com/JakeHukari/Keta-m1n3r/main/keta-m1n3r-logo.png"
     local logoIcon = topbar:FindFirstChild("Icon")
     if logoIcon and logoIcon:IsA("ImageLabel") then
         local getcustomasset = getfenv().getcustomasset or getfenv().getsynasset
         local isfile = getfenv().isfile
-        if getcustomasset and (not isfile or pcall(isfile, LOGO_PATH) and isfile(LOGO_PATH)) then
-            local okAsset, assetId = pcall(getcustomasset, LOGO_PATH)
-            if okAsset and assetId then
-                logoIcon.Image = assetId
-            end
-        else
-            logoIcon.Image = LOGO_PATH
+        local writefile = getfenv().writefile
+        if getcustomasset then
+            task.spawn(function()
+                local hasFile = false
+                if isfile then
+                    local okCheck, exists = pcall(isfile, LOGO_PATH)
+                    hasFile = okCheck and exists
+                end
+                if not hasFile and writefile then
+                    local okFetch, data = pcall(function()
+                        return game:HttpGet(LOGO_URL)
+                    end)
+                    if okFetch and type(data) == "string" and #data > 0 then
+                        hasFile = pcall(writefile, LOGO_PATH, data)
+                    end
+                end
+                if hasFile and logoIcon and logoIcon.Parent then
+                    local okAsset, assetId = pcall(getcustomasset, LOGO_PATH)
+                    if okAsset and assetId then
+                        logoIcon.Image = assetId
+                    end
+                end
+            end)
         end
     end
     if topbar:FindFirstChild("Separator") then

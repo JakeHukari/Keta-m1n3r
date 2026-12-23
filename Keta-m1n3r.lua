@@ -10425,8 +10425,17 @@ Lib.CodeFrame = (function()
         end)
     end
 
+    local function getRelativePointerPosition(guiObj)
+        local mouseLoc = service.UserInputService:GetMouseLocation()
+        local screenGui = guiObj:FindFirstAncestorOfClass("ScreenGui")
+        if screenGui and not screenGui.IgnoreGuiInset then
+            local inset = service.GuiService:GetGuiInset()
+            mouseLoc = mouseLoc - inset
+        end
+        return mouseLoc.X - guiObj.AbsolutePosition.X, mouseLoc.Y - guiObj.AbsolutePosition.Y
+    end
+
     local function setupMouseSelection(obj)
-        local mouse = plr and plr:GetMouse()
         local codeFrame = obj.GuiElems.LinesFrame
         local lines = obj.Lines
 
@@ -10434,29 +10443,27 @@ Lib.CodeFrame = (function()
             if input.UserInputType == Enum.UserInputType.MouseButton1 then
                 local fontSizeX,fontSizeY = math.ceil(obj.FontSize/2),obj.FontSize
 
-                local relX = mouse.X - codeFrame.AbsolutePosition.X
-                local relY = mouse.Y - codeFrame.AbsolutePosition.Y
+                local relX,relY = getRelativePointerPosition(codeFrame)
                 local selX = math.round(relX / fontSizeX) + obj.ViewX
                 local selY = math.floor(relY / fontSizeY) + obj.ViewY
                 local releaseEvent,mouseEvent,scrollEvent
                 local scrollPowerV,scrollPowerH = 0,0
-                selY = math.min(#lines-1,selY)
+                selY = math.max(0,math.min(math.max(0,#lines-1),selY))
                 local relativeLine = lines[selY+1] or ""
-                selX = math.min(#relativeLine, selX + obj:TabAdjust(selX,selY))
+                selX = math.max(0,math.min(#relativeLine, selX + obj:TabAdjust(selX,selY)))
 
                 obj.SelectionRange = {{-1,-1},{-1,-1}}
                 obj:MoveCursor(selX,selY)
                 obj.FloatCursorX = selX
 
                 local function updateSelection()
-                    local relX = mouse.X - codeFrame.AbsolutePosition.X
-                    local relY = mouse.Y - codeFrame.AbsolutePosition.Y
+                    local relX,relY = getRelativePointerPosition(codeFrame)
                     local sel2X = math.max(0,math.round(relX / fontSizeX) + obj.ViewX)
                     local sel2Y = math.max(0,math.floor(relY / fontSizeY) + obj.ViewY)
 
-                    sel2Y = math.min(#lines-1,sel2Y)
+                    sel2Y = math.max(0,math.min(math.max(0,#lines-1),sel2Y))
                     local relativeLine = lines[sel2Y+1] or ""
-                    sel2X = math.min(#relativeLine, sel2X + obj:TabAdjust(sel2X,sel2Y))
+                    sel2X = math.max(0,math.min(#relativeLine, sel2X + obj:TabAdjust(sel2X,sel2Y)))
 
                     if sel2Y < selY or (sel2Y == selY and sel2X < selX) then
                         obj.SelectionRange = {{sel2X,sel2Y},{selX,selY}}
@@ -10481,10 +10488,12 @@ Lib.CodeFrame = (function()
 
                 mouseEvent = service.UserInputService.InputChanged:Connect(function(input)
                     if input.UserInputType == Enum.UserInputType.MouseMovement then
-                        local upDelta = mouse.Y - codeFrame.AbsolutePosition.Y
-                        local downDelta = mouse.Y - codeFrame.AbsolutePosition.Y - codeFrame.AbsoluteSize.Y
-                        local leftDelta = mouse.X - codeFrame.AbsolutePosition.X
-                        local rightDelta = mouse.X - codeFrame.AbsolutePosition.X - codeFrame.AbsoluteSize.X
+                        local upDelta,downDelta,leftDelta,rightDelta
+                        local ptrX,ptrY = getRelativePointerPosition(codeFrame)
+                        upDelta = ptrY
+                        downDelta = ptrY - codeFrame.AbsoluteSize.Y
+                        leftDelta = ptrX
+                        rightDelta = ptrX - codeFrame.AbsoluteSize.X
                         scrollPowerV = 0
                         scrollPowerH = 0
                         if downDelta > 0 then
@@ -10796,11 +10805,11 @@ Lib.CodeFrame = (function()
     funcs.AppendText = function(self,text)
         self:DeleteRange(nil,true,true)
         local lines,cursorX,cursorY = self.Lines,self.CursorX,self.CursorY
-        local line = lines[cursorY+1]
+        local line = lines[cursorY+1] or ""
         local before = line:sub(1,cursorX)
         local after = line:sub(cursorX+1)
 
-        text = text:gsub("\r\n","\n")
+        text = text:gsub("\r\n","\n"):gsub("\r","\n")
         text = self:ConvertText(text,true) -- Tab Convert
 
         local textLines = text:split("\n")
@@ -10822,6 +10831,7 @@ Lib.CodeFrame = (function()
         self:ProcessTextChange()
         self.CursorX = cursorX + #textLines[#textLines]
         self.CursorY = cursorY + #textLines-1
+        self.FloatCursorX = self.CursorX
         self:UpdateCursor()
     end
 
@@ -10913,25 +10923,24 @@ Lib.CodeFrame = (function()
 
         if input then
             local linesFrame = self.GuiElems.LinesFrame
-            local frameX,frameY = linesFrame.AbsolutePosition.X,linesFrame.AbsolutePosition.Y
-            local mouseX,mouseY = input.Position.X,input.Position.Y
+            local relX,relY = getRelativePointerPosition(linesFrame)
             local fontSizeX,fontSizeY = math.ceil(self.FontSize/2),self.FontSize
 
-            self.CursorX = self.ViewX + math.round((mouseX - frameX) / fontSizeX)
-            self.CursorY = self.ViewY + math.floor((mouseY - frameY) / fontSizeY)
+            self.CursorX = self.ViewX + math.round(relX / fontSizeX)
+            self.CursorY = self.ViewY + math.floor(relY / fontSizeY)
         end
 
         local cursorX,cursorY = self.CursorX,self.CursorY
-
-        local line = self.Lines[cursorY+1] or ""
-        if cursorX > #line then cursorX = #line
-        elseif cursorX < 0 then cursorX = 0 end
 
         if cursorY >= #self.Lines then
             cursorY = math.max(0,#self.Lines-1)
         elseif cursorY < 0 then
             cursorY = 0
         end
+
+        local line = self.Lines[cursorY+1] or ""
+        if cursorX > #line then cursorX = #line
+        elseif cursorX < 0 then cursorX = 0 end
 
         cursorX = cursorX + self:TabAdjust(cursorX,cursorY)
 
@@ -11427,15 +11436,13 @@ Lib.CodeFrame = (function()
     end
 
     funcs.SetText = function(self,txt)
-        txt = self:ConvertText(txt,true) -- Tab Convert
+        txt = self:ConvertText(tostring(txt or ""):gsub("\r\n","\n"):gsub("\r","\n"),true) -- Tab Convert
         local lines = self.Lines
         table.clear(lines)
-        local count = 1
+        local splitLines = txt:split("\n")
 
-        for line in txt:gmatch("([^\n\r]*)[\n\r]?") do
-            local len = #line
-            lines[count] = line
-            count = count + 1
+        for i = 1,#splitLines do
+            lines[i] = splitLines[i]
         end
 
         self:ProcessTextChange()

@@ -10441,15 +10441,15 @@ Lib.CodeFrame = (function()
 
         codeFrame.InputBegan:Connect(function(input)
             if input.UserInputType == Enum.UserInputType.MouseButton1 then
-                local fontSizeX,fontSizeY = math.ceil(obj.FontSize/2),obj.FontSize
+                local fontSizeY = obj.FontSize
 
                 local relX,relY = getRelativePointerPosition(codeFrame)
-                local selX = math.round(relX / fontSizeX) + obj.ViewX
                 local selY = math.floor(relY / fontSizeY) + obj.ViewY
                 local releaseEvent,mouseEvent,scrollEvent
                 local scrollPowerV,scrollPowerH = 0,0
                 selY = math.max(0,math.min(math.max(0,#lines-1),selY))
                 local relativeLine = lines[selY+1] or ""
+                local selX = obj:GetColFromX(relativeLine, relX)
                 selX = math.max(0,math.min(#relativeLine, selX + obj:TabAdjust(selX,selY)))
 
                 obj.SelectionRange = {{-1,-1},{-1,-1}}
@@ -10458,11 +10458,11 @@ Lib.CodeFrame = (function()
 
                 local function updateSelection()
                     local relX,relY = getRelativePointerPosition(codeFrame)
-                    local sel2X = math.max(0,math.round(relX / fontSizeX) + obj.ViewX)
                     local sel2Y = math.max(0,math.floor(relY / fontSizeY) + obj.ViewY)
 
                     sel2Y = math.max(0,math.min(math.max(0,#lines-1),sel2Y))
                     local relativeLine = lines[sel2Y+1] or ""
+                    local sel2X = obj:GetColFromX(relativeLine, relX)
                     sel2X = math.max(0,math.min(#relativeLine, sel2X + obj:TabAdjust(sel2X,sel2Y)))
 
                     if sel2Y < selY or (sel2Y == selY and sel2X < selX) then
@@ -10909,25 +10909,78 @@ Lib.CodeFrame = (function()
         self:Refresh()
     end
 
+    local charWidthCache = {}
+
+    funcs.GetCharWidth = function(self)
+        local fontSize = self.FontSize
+        local cached = charWidthCache[fontSize]
+        if cached then return cached end
+        local ok,bounds = pcall(function()
+            return service.TextService:GetTextSize(string.rep("W",100),fontSize,Enum.Font.Code,Vector2.new(100000,100000))
+        end)
+        local width = (ok and bounds and bounds.X > 0) and (bounds.X / 100) or (fontSize * 0.5)
+        charWidthCache[fontSize] = width
+        return width
+    end
+
+    funcs.GetTextWidth = function(self,str)
+        if not str or #str == 0 then return 0 end
+        local ok,bounds = pcall(function()
+            return service.TextService:GetTextSize(str,self.FontSize,Enum.Font.Code,Vector2.new(100000,100000))
+        end)
+        if ok and bounds then
+            return bounds.X
+        end
+        return #str * self:GetCharWidth()
+    end
+
+    funcs.GetColFromX = function(self,line,relX)
+        local viewX = self.ViewX
+        local maxCol = #line
+        if relX <= 0 or viewX >= maxCol then
+            return math.min(viewX,maxCol)
+        end
+
+        local lo,hi = viewX,maxCol
+        while lo < hi do
+            local mid = math.floor((lo + hi + 1) / 2)
+            local w = self:GetTextWidth(line:sub(viewX + 1,mid))
+            if w <= relX then
+                lo = mid
+            else
+                hi = mid - 1
+            end
+        end
+
+        if lo < maxCol then
+            local wLo = self:GetTextWidth(line:sub(viewX + 1,lo))
+            local wNext = self:GetTextWidth(line:sub(viewX + 1,lo + 1))
+            if (wNext - relX) < (relX - wLo) then
+                return lo + 1
+            end
+        end
+        return lo
+    end
+
     funcs.UpdateCursor = function(self,input)
         local linesFrame = self.GuiElems.LinesFrame
         local cursor = self.GuiElems.Cursor
         local hSize = math.max(0,linesFrame.AbsoluteSize.X)
         local vSize = math.max(0,linesFrame.AbsoluteSize.Y)
+        local fontWidth = self:GetCharWidth()
         local maxLines = math.ceil(vSize / self.FontSize)
-        local maxCols = math.ceil(hSize / math.ceil(self.FontSize/2))
+        local maxCols = math.ceil(hSize / fontWidth)
         local viewX,viewY = self.ViewX,self.ViewY
         local totalLinesStr = tostring(#self.Lines)
-        local fontWidth = math.ceil(self.FontSize / 2)
-        local linesOffset = #totalLinesStr*fontWidth + 4*fontWidth
+        local linesOffset = math.ceil(#totalLinesStr*fontWidth + 4*fontWidth)
 
         if input then
-            local linesFrame = self.GuiElems.LinesFrame
             local relX,relY = getRelativePointerPosition(linesFrame)
-            local fontSizeX,fontSizeY = math.ceil(self.FontSize/2),self.FontSize
+            local fontSizeY = self.FontSize
 
-            self.CursorX = self.ViewX + math.round(relX / fontSizeX)
-            self.CursorY = self.ViewY + math.floor(relY / fontSizeY)
+            self.CursorY = math.max(0,math.min(math.max(0,#self.Lines-1),self.ViewY + math.floor(relY / fontSizeY)))
+            local clickedLine = self.Lines[self.CursorY+1] or ""
+            self.CursorX = self:GetColFromX(clickedLine,relX)
         end
 
         local cursorX,cursorY = self.CursorX,self.CursorY
@@ -10950,9 +11003,9 @@ Lib.CodeFrame = (function()
 
         local cursorVisible = (cursorX >= viewX) and (cursorY >= viewY) and (cursorX <= viewX + maxCols) and (cursorY <= viewY + maxLines)
         if cursorVisible then
-            local offX = (cursorX - viewX)
             local offY = (cursorY - viewY)
-            cursor.Position = UDim2.new(0,linesOffset + offX*math.ceil(self.FontSize/2) - 1,0,offY*self.FontSize)
+            local cursorOffset = self:GetTextWidth(line:sub(viewX + 1,cursorX))
+            cursor.Position = UDim2.new(0,linesOffset + math.round(cursorOffset) - 1,0,offY*self.FontSize)
             cursor.Size = UDim2.new(0,1,0,self.FontSize+2)
             cursor.Visible = true
             self:CursorAnim(true)
@@ -11226,7 +11279,7 @@ Lib.CodeFrame = (function()
         local hSize = math.max(0,linesFrame.AbsoluteSize.X)
         local vSize = math.max(0,linesFrame.AbsoluteSize.Y)
         local maxLines = math.ceil(vSize / self.FontSize)
-        local maxCols = math.ceil(hSize / math.ceil(self.FontSize/2))
+        local maxCols = math.ceil(hSize / self:GetCharWidth())
         local gsub = string.gsub
         local sub = string.sub
 
@@ -11287,12 +11340,13 @@ Lib.CodeFrame = (function()
             local selRelaX,selRelaY = viewX,relaY-1
 
             if selRelaY >= selPos1[2] and selRelaY <= selPos2[2] then
-                local fontSizeX = math.ceil(self.FontSize/2)
-                local posX = (selRelaY == selPos1[2] and selPos1[1] or 0) - viewX
-                local sizeX = (selRelaY == selPos2[2] and selPos2[1]-posX-viewX or maxCols+viewX)
+                local startCol = math.max(viewX,(selRelaY == selPos1[2] and selPos1[1] or viewX))
+                local endCol = math.max(startCol,(selRelaY == selPos2[2] and selPos2[1] or (viewX + maxCols)))
+                local startX = self:GetTextWidth(sub(lineText,viewX + 1,startCol))
+                local endX = (selRelaY == selPos2[2]) and self:GetTextWidth(sub(lineText,viewX + 1,endCol)) or hSize
 
-                lineFrame.SelectionHighlight.Position = UDim2.new(0,posX*fontSizeX,0,0)
-                lineFrame.SelectionHighlight.Size = UDim2.new(0,sizeX*fontSizeX,1,0)
+                lineFrame.SelectionHighlight.Position = UDim2.new(0,startX,0,0)
+                lineFrame.SelectionHighlight.Size = UDim2.new(0,math.max(0,endX - startX),1,0)
                 lineFrame.SelectionHighlight.Visible = true
             else
                 lineFrame.SelectionHighlight.Visible = false
@@ -11355,8 +11409,8 @@ Lib.CodeFrame = (function()
 
     funcs.UpdateView = function(self)
         local totalLinesStr = tostring(#self.Lines)
-        local fontWidth = math.ceil(self.FontSize / 2)
-        local linesOffset = #totalLinesStr*fontWidth + 4*fontWidth
+        local fontWidth = self:GetCharWidth()
+        local linesOffset = math.ceil(#totalLinesStr*fontWidth + 4*fontWidth)
 
         local linesFrame = self.Frame.Lines
         local hSize = linesFrame.AbsoluteSize.X

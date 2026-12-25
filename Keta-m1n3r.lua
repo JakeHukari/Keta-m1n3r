@@ -349,7 +349,7 @@ do -- Set properties
     objects["Instance1"]["BackgroundColor3"] = Color3.new(1, 1, 1);
     objects["Instance1"]["Selected"] = false;
     objects["Instance1"]["TextSize"] = 14;
-    objects["Instance1"]["Size"] = UDim2.new(0.4000000059604645, 0, 0.4000000059604645, 0);
+    objects["Instance1"]["Size"] = UDim2.new(0.6000000238418579, 0, 0.6000000238418579, 0);
     objects["Instance1"]["BackgroundTransparency"] = 1;
     objects["Instance1"]["TextWrapped"] = false;
     objects["Instance1"]["ClipsDescendants"] = false;
@@ -9087,7 +9087,7 @@ local settings = {
             instance.Label.Text = state == 1 and "Dynamic side panel" or state == 2 and "Never show side panel" or "Always show side panel"
         end
     end},
-    {"Window_scale", {100, 75, 155}},
+    {"Window_scale", {100, 50, 160}},
     {"SEPARATOR", "UI Shadow Settings"},
     {"Has_shadow", true, function(state)
         metatable.Transparent = metatable.Transparent
@@ -10425,6 +10425,19 @@ Lib.CodeFrame = (function()
         end)
     end
 
+    local function getEffectiveScale(guiObj)
+        local scale = 1
+        local cur = guiObj
+        while cur and not cur:IsA("ScreenGui") do
+            local uiScale = cur:FindFirstChildOfClass("UIScale")
+            if uiScale then
+                scale = scale * uiScale.Scale
+            end
+            cur = cur.Parent
+        end
+        return math.max(0.01, scale)
+    end
+
     local function getRelativePointerPosition(guiObj)
         local mouseLoc = service.UserInputService:GetMouseLocation()
         local screenGui = guiObj:FindFirstAncestorOfClass("ScreenGui")
@@ -10432,7 +10445,8 @@ Lib.CodeFrame = (function()
             local inset = service.GuiService:GetGuiInset()
             mouseLoc = mouseLoc - inset
         end
-        return mouseLoc.X - guiObj.AbsolutePosition.X, mouseLoc.Y - guiObj.AbsolutePosition.Y
+        local scale = getEffectiveScale(guiObj)
+        return (mouseLoc.X - guiObj.AbsolutePosition.X) / scale, (mouseLoc.Y - guiObj.AbsolutePosition.Y) / scale
     end
 
     local function setupMouseSelection(obj)
@@ -10490,10 +10504,11 @@ Lib.CodeFrame = (function()
                     if input.UserInputType == Enum.UserInputType.MouseMovement then
                         local upDelta,downDelta,leftDelta,rightDelta
                         local ptrX,ptrY = getRelativePointerPosition(codeFrame)
+                        local scale = getEffectiveScale(codeFrame)
                         upDelta = ptrY
-                        downDelta = ptrY - codeFrame.AbsoluteSize.Y
+                        downDelta = ptrY - (codeFrame.AbsoluteSize.Y / scale)
                         leftDelta = ptrX
-                        rightDelta = ptrX - codeFrame.AbsoluteSize.X
+                        rightDelta = ptrX - (codeFrame.AbsoluteSize.X / scale)
                         scrollPowerV = 0
                         scrollPowerH = 0
                         if downDelta > 0 then
@@ -10965,8 +10980,9 @@ Lib.CodeFrame = (function()
     funcs.UpdateCursor = function(self,input)
         local linesFrame = self.GuiElems.LinesFrame
         local cursor = self.GuiElems.Cursor
-        local hSize = math.max(0,linesFrame.AbsoluteSize.X)
-        local vSize = math.max(0,linesFrame.AbsoluteSize.Y)
+        local scale = getEffectiveScale(linesFrame)
+        local hSize = math.max(0,linesFrame.AbsoluteSize.X / scale)
+        local vSize = math.max(0,linesFrame.AbsoluteSize.Y / scale)
         local fontWidth = self:GetCharWidth()
         local maxLines = math.ceil(vSize / self.FontSize)
         local maxCols = math.ceil(hSize / fontWidth)
@@ -11276,8 +11292,9 @@ Lib.CodeFrame = (function()
         local start = tick()
 
         local linesFrame = self.Frame.Lines
-        local hSize = math.max(0,linesFrame.AbsoluteSize.X)
-        local vSize = math.max(0,linesFrame.AbsoluteSize.Y)
+        local scale = getEffectiveScale(linesFrame)
+        local hSize = math.max(0,linesFrame.AbsoluteSize.X / scale)
+        local vSize = math.max(0,linesFrame.AbsoluteSize.Y / scale)
         local maxLines = math.ceil(vSize / self.FontSize)
         local maxCols = math.ceil(hSize / self:GetCharWidth())
         local gsub = string.gsub
@@ -11413,8 +11430,9 @@ Lib.CodeFrame = (function()
         local linesOffset = math.ceil(#totalLinesStr*fontWidth + 4*fontWidth)
 
         local linesFrame = self.Frame.Lines
-        local hSize = linesFrame.AbsoluteSize.X
-        local vSize = linesFrame.AbsoluteSize.Y
+        local scale = getEffectiveScale(linesFrame)
+        local hSize = linesFrame.AbsoluteSize.X / scale
+        local vSize = linesFrame.AbsoluteSize.Y / scale
         local maxLines = math.ceil(vSize / self.FontSize)
         local totalWidth = self.MaxTextCols*fontWidth
         local scrollV = self.ScrollV
@@ -16159,10 +16177,13 @@ for i, v in script.Parent.Main.Contents.Buttons.Holder.List:GetChildren() do
     end
 end
 
+local isResizing = false
+
 local function makeDraggable(gui)
     local dragging, dragStart, startPos, dragInput
 
     cons[#cons+1] = gui.InputBegan:Connect(function(input)
+        if isResizing then return end
         if input.UserInputType == Enum.UserInputType.MouseButton1 or input.UserInputType == Enum.UserInputType.Touch then
             dragging = true
             dragStart = input.Position
@@ -16187,6 +16208,10 @@ local function makeDraggable(gui)
     end)
 
     cons[#cons+1] = game:GetService("UserInputService").InputChanged:Connect(function(input)
+        if isResizing then
+            dragging = false
+            return
+        end
         if input == dragInput and dragging then
             local delta = input.Position - dragStart
             gui.Position = UDim2.new(startPos.X.Scale, startPos.X.Offset + delta.X, startPos.Y.Scale, startPos.Y.Offset + delta.Y)
@@ -16325,13 +16350,435 @@ end)
 
 local uis = game:GetService("UserInputService")
 
-if uis.TouchEnabled and not uis.KeyboardEnabled then
-    script.Parent.Size = UDim2.fromScale(0.65, 0.65)
+local window = script.Parent
+local screenGui = script:FindFirstAncestorOfClass("ScreenGui")
+
+local BASE_W = 768
+local BASE_H = 404
+local BASE_RATIO = BASE_W / BASE_H
+local MIN_W = 360
+local MIN_H = 210
+local MIN_SCALE = 0.45
+local MAX_SCALE = 3.0
+local VIEWPORT_MARGIN = 8
+local DEFAULT_DESKTOP_FRAC = 0.60 -- 50% larger than original 0.40 default
+local DEFAULT_TOUCH_FRAC = 0.85
+
+local aspectConstraint = window:FindFirstChildOfClass("UIAspectRatioConstraint")
+if aspectConstraint then
+    aspectConstraint:Destroy()
 end
 
-local oldRatio = script.Parent.UIAspectRatioConstraint.AspectRatio
-local oldSize = script.Parent.Size
-local screenGui = script:FindFirstAncestorOfClass("ScreenGui")
+local windowScale = window:FindFirstChild("WindowScale")
+if not windowScale then
+    windowScale = Instance.new("UIScale")
+    windowScale.Name = "WindowScale"
+    windowScale.Scale = 1
+    windowScale.Parent = window
+end
+
+local function getViewportSize()
+    if screenGui and screenGui.AbsoluteSize.X > 0 and screenGui.AbsoluteSize.Y > 0 then
+        return screenGui.AbsoluteSize.X, screenGui.AbsoluteSize.Y
+    end
+    local cam = workspace.CurrentCamera
+    if cam and cam.ViewportSize.X > 0 and cam.ViewportSize.Y > 0 then
+        return cam.ViewportSize.X, cam.ViewportSize.Y
+    end
+    return 1920, 1080
+end
+
+local function getDefaultWindowDimensions(scalePercent)
+    local vpW, vpH = getViewportSize()
+    local isTouchOnly = uis.TouchEnabled and not uis.KeyboardEnabled
+    local frac = isTouchOnly and DEFAULT_TOUCH_FRAC or DEFAULT_DESKTOP_FRAC
+    local pct = (scalePercent or settings.Window_scale or 100) / 100
+
+    local baseW = math.min(vpW * frac, vpH * frac * BASE_RATIO)
+    local targetW = baseW * pct
+    local targetH = targetW / BASE_RATIO
+
+    local maxW = math.max(MIN_W, vpW - VIEWPORT_MARGIN * 2)
+    local maxH = math.max(MIN_H, vpH - VIEWPORT_MARGIN * 2)
+    if targetW > maxW then
+        targetW = maxW
+        targetH = targetW / BASE_RATIO
+    end
+    if targetH > maxH then
+        targetH = maxH
+        targetW = targetH * BASE_RATIO
+    end
+
+    targetW = math.clamp(targetW, MIN_W, maxW)
+    targetH = math.clamp(targetH, MIN_H, maxH)
+    return math.round(targetW), math.round(targetH)
+end
+
+local currentW, currentH = getDefaultWindowDimensions()
+local currentScale = 1
+local hasCustomSize = false
+
+local function computeLogicalAndScale(targetW, targetH)
+    local vpW, vpH = getViewportSize()
+    local maxW = math.max(MIN_W, vpW - VIEWPORT_MARGIN * 2)
+    local maxH = math.max(MIN_H, vpH - VIEWPORT_MARGIN * 2)
+    local w = math.clamp(targetW, MIN_W, maxW)
+    local h = math.clamp(targetH, MIN_H, maxH)
+    local s = math.clamp(math.min(w / BASE_W, h / BASE_H), MIN_SCALE, MAX_SCALE)
+    return w, h, w / s, h / s, s
+end
+
+local function clampWindowPosition()
+    local vpW, vpH = getViewportSize()
+    local pos = window.Position
+    local cx = pos.X.Scale * vpW + pos.X.Offset
+    local cy = pos.Y.Scale * vpH + pos.Y.Offset
+
+    local minCx = currentW * 0.5 + VIEWPORT_MARGIN
+    local maxCx = vpW - currentW * 0.5 - VIEWPORT_MARGIN
+    if minCx <= maxCx then
+        cx = math.clamp(cx, minCx, maxCx)
+    else
+        cx = vpW * 0.5
+    end
+
+    local minCy = currentH * 0.5 + VIEWPORT_MARGIN
+    local maxCy = vpH - currentH * 0.5 - VIEWPORT_MARGIN
+    if minCy <= maxCy then
+        cy = math.clamp(cy, minCy, maxCy)
+    else
+        cy = vpH * 0.5
+    end
+
+    window.Position = UDim2.new(0.5, math.round(cx - vpW * 0.5), 0.5, math.round(cy - vpH * 0.5))
+end
+
+local sizeTween, scaleTween
+local function applyWindowSize(targetW, targetH, animate)
+    local w, h, logicalW, logicalH, s = computeLogicalAndScale(targetW, targetH)
+    currentW, currentH, currentScale = w, h, s
+
+    if sizeTween then sizeTween:Cancel(); sizeTween = nil end
+    if scaleTween then scaleTween:Cancel(); scaleTween = nil end
+
+    local targetSize = UDim2.fromOffset(math.round(logicalW), math.round(logicalH))
+    if animate then
+        local info = TweenInfo.new(0.22, Enum.EasingStyle.Quad, Enum.EasingDirection.Out)
+        sizeTween = tweenService:Create(window, info, { Size = targetSize })
+        scaleTween = tweenService:Create(windowScale, info, { Scale = s })
+        sizeTween:Play()
+        scaleTween:Play()
+    else
+        window.Size = targetSize
+        windowScale.Scale = s
+    end
+end
+
+local resizeContainer = Instance.new("Frame")
+resizeContainer.Name = "ResizeHandles"
+resizeContainer.Parent = window
+resizeContainer.Position = UDim2.fromScale(0, 0)
+resizeContainer.Size = UDim2.fromScale(1, 1)
+resizeContainer.BackgroundTransparency = 1
+resizeContainer.BorderSizePixel = 0
+resizeContainer.ClipsDescendants = false
+resizeContainer.Active = false
+resizeContainer.ZIndex = 39
+
+local resizeBadge = Instance.new("TextLabel")
+resizeBadge.Name = "ResizeSizeBadge"
+resizeBadge.Parent = window
+resizeBadge.AnchorPoint = Vector2.new(1, 1)
+resizeBadge.Position = UDim2.new(1, -12, 1, -12)
+resizeBadge.Size = UDim2.fromOffset(128, 22)
+resizeBadge.BackgroundColor3 = themePalette.bg
+resizeBadge.BackgroundTransparency = 0.08
+resizeBadge.BorderSizePixel = 0
+resizeBadge.Text = ""
+resizeBadge.TextColor3 = themePalette.textPrimary
+resizeBadge.TextSize = 11
+resizeBadge.FontFace = Font.new("rbxasset://fonts/families/Ubuntu.json", Enum.FontWeight.Medium, Enum.FontStyle.Normal, false)
+resizeBadge.Visible = false
+resizeBadge.ZIndex = 60
+
+local badgeCorner = Instance.new("UICorner")
+badgeCorner.CornerRadius = UDim.new(0, 6)
+badgeCorner.Parent = resizeBadge
+
+local badgeStroke = Instance.new("UIStroke")
+badgeStroke.ApplyStrokeMode = Enum.ApplyStrokeMode.Border
+badgeStroke.Color = themePalette.accent
+badgeStroke.Thickness = 1
+badgeStroke.Transparency = 0.25
+badgeStroke.Parent = resizeBadge
+
+local function updateResizeBadge()
+    resizeBadge.Text = string.format("%d × %d  (%d%%)", math.round(currentW), math.round(currentH), math.round(currentScale * 100))
+end
+
+local gripFrame = Instance.new("Frame")
+gripFrame.Name = "CornerGrip"
+gripFrame.Parent = window
+gripFrame.AnchorPoint = Vector2.new(1, 1)
+gripFrame.Position = UDim2.new(1, -4, 1, -4)
+gripFrame.Size = UDim2.fromOffset(12, 12)
+gripFrame.BackgroundTransparency = 1
+gripFrame.ZIndex = 38
+
+local gripBars = {}
+for idx, spec in {
+    { pos = UDim2.new(1, -2, 1, -6), size = UDim2.fromOffset(2, 6) },
+    { pos = UDim2.new(1, -6, 1, -2), size = UDim2.fromOffset(6, 2) },
+    { pos = UDim2.new(1, -6, 1, -6), size = UDim2.fromOffset(2, 2) },
+} do
+    local dot = Instance.new("Frame")
+    dot.Parent = gripFrame
+    dot.AnchorPoint = Vector2.new(1, 1)
+    dot.Position = spec.pos
+    dot.Size = spec.size
+    dot.BackgroundColor3 = themePalette.textMuted
+    dot.BackgroundTransparency = 0.45
+    dot.BorderSizePixel = 0
+    dot.ZIndex = 38
+    local dc = Instance.new("UICorner")
+    dc.CornerRadius = UDim.new(1, 0)
+    dc.Parent = dot
+    gripBars[idx] = dot
+end
+
+local function setGripHighlight(active)
+    local targetColor = active and themePalette.accent or themePalette.textMuted
+    local targetTrans = active and 0.05 or 0.45
+    for _, bar in gripBars do
+        bar.BackgroundColor3 = targetColor
+        bar.BackgroundTransparency = targetTrans
+    end
+end
+
+local EDGE_THICK = 8
+local EDGE_INSET = 2
+local CORNER_SIZE = 14
+
+local handleSpecs = {
+    -- Edges (ZIndex 40)
+    {
+        name = "ResizeTop", dirX = 0, dirY = -1, z = 40,
+        pos = UDim2.new(0, CORNER_SIZE - 4, 0, -(EDGE_THICK - EDGE_INSET)),
+        size = UDim2.new(1, -(CORNER_SIZE - 4) * 2, 0, EDGE_THICK),
+        barPos = UDim2.new(0, 0, 1, -EDGE_INSET),
+        barSize = UDim2.new(1, 0, 0, 2),
+    },
+    {
+        name = "ResizeBottom", dirX = 0, dirY = 1, z = 40,
+        pos = UDim2.new(0, CORNER_SIZE - 4, 1, -EDGE_INSET),
+        size = UDim2.new(1, -(CORNER_SIZE - 4) * 2, 0, EDGE_THICK),
+        barPos = UDim2.new(0, 0, 0, 0),
+        barSize = UDim2.new(1, 0, 0, 2),
+    },
+    {
+        name = "ResizeLeft", dirX = -1, dirY = 0, z = 40,
+        pos = UDim2.new(0, -(EDGE_THICK - EDGE_INSET), 0, CORNER_SIZE - 4),
+        size = UDim2.new(0, EDGE_THICK, 1, -(CORNER_SIZE - 4) * 2),
+        barPos = UDim2.new(1, -EDGE_INSET, 0, 0),
+        barSize = UDim2.new(0, 2, 1, 0),
+    },
+    {
+        name = "ResizeRight", dirX = 1, dirY = 0, z = 40,
+        pos = UDim2.new(1, -EDGE_INSET, 0, CORNER_SIZE - 4),
+        size = UDim2.new(0, EDGE_THICK, 1, -(CORNER_SIZE - 4) * 2),
+        barPos = UDim2.new(0, 0, 0, 0),
+        barSize = UDim2.new(0, 2, 1, 0),
+    },
+    -- Corners (ZIndex 45)
+    {
+        name = "ResizeTopLeft", dirX = -1, dirY = -1, z = 45,
+        pos = UDim2.new(0, -(EDGE_THICK - EDGE_INSET), 0, -(EDGE_THICK - EDGE_INSET)),
+        size = UDim2.fromOffset(CORNER_SIZE, CORNER_SIZE),
+        isCorner = true,
+    },
+    {
+        name = "ResizeTopRight", dirX = 1, dirY = -1, z = 45,
+        pos = UDim2.new(1, -(CORNER_SIZE - (EDGE_THICK - EDGE_INSET)), 0, -(EDGE_THICK - EDGE_INSET)),
+        size = UDim2.fromOffset(CORNER_SIZE, CORNER_SIZE),
+        isCorner = true,
+    },
+    {
+        name = "ResizeBottomLeft", dirX = -1, dirY = 1, z = 45,
+        pos = UDim2.new(0, -(EDGE_THICK - EDGE_INSET), 1, -(CORNER_SIZE - (EDGE_THICK - EDGE_INSET))),
+        size = UDim2.fromOffset(CORNER_SIZE, CORNER_SIZE),
+        isCorner = true,
+    },
+    {
+        name = "ResizeBottomRight", dirX = 1, dirY = 1, z = 45,
+        pos = UDim2.new(1, -(CORNER_SIZE - (EDGE_THICK - EDGE_INSET)), 1, -(CORNER_SIZE - (EDGE_THICK - EDGE_INSET))),
+        size = UDim2.fromOffset(CORNER_SIZE, CORNER_SIZE),
+        isCorner = true,
+    },
+}
+
+local activeResizeState = nil
+local borderHoverInfo = TweenInfo.new(0.12, Enum.EasingStyle.Quad, Enum.EasingDirection.Out)
+
+for _, spec in handleSpecs do
+    local handle = Instance.new("TextButton")
+    handle.Name = spec.name
+    handle.Parent = resizeContainer
+    handle.Position = spec.pos
+    handle.Size = spec.size
+    handle.BackgroundTransparency = 1
+    handle.BorderSizePixel = 0
+    handle.Text = ""
+    handle.AutoButtonColor = false
+    handle.Active = true
+    handle.ZIndex = spec.z
+
+    local visuals = {}
+    if spec.isCorner then
+        local out = EDGE_THICK - EDGE_INSET
+        local len = CORNER_SIZE - out
+        local hBar = Instance.new("Frame")
+        hBar.Parent = handle
+        hBar.BorderSizePixel = 0
+        hBar.BackgroundColor3 = themePalette.accent
+        hBar.BackgroundTransparency = 1
+        hBar.ZIndex = spec.z + 1
+        hBar.Size = UDim2.fromOffset(len, 2)
+        hBar.Position = UDim2.fromOffset(spec.dirX == 1 and 0 or out, out)
+
+        local vBar = Instance.new("Frame")
+        vBar.Parent = handle
+        vBar.BorderSizePixel = 0
+        vBar.BackgroundColor3 = themePalette.accent
+        vBar.BackgroundTransparency = 1
+        vBar.ZIndex = spec.z + 1
+        vBar.Size = UDim2.fromOffset(2, len)
+        vBar.Position = UDim2.fromOffset(out, spec.dirY == 1 and 0 or out)
+
+        visuals = { hBar, vBar }
+    else
+        local bar = Instance.new("Frame")
+        bar.Parent = handle
+        bar.Position = spec.barPos
+        bar.Size = spec.barSize
+        bar.BorderSizePixel = 0
+        bar.BackgroundColor3 = themePalette.accent
+        bar.BackgroundTransparency = 1
+        bar.ZIndex = spec.z + 1
+        visuals = { bar }
+    end
+
+    local function setHandleVisual(trans)
+        for _, v in visuals do
+            tweenService:Create(v, borderHoverInfo, { BackgroundTransparency = trans }):Play()
+        end
+        if spec.name == "ResizeBottomRight" then
+            setGripHighlight(trans < 0.8)
+        end
+    end
+
+    cons[#cons + 1] = handle.MouseEnter:Connect(function()
+        if not activeResizeState then
+            setHandleVisual(0.25)
+        end
+    end)
+
+    cons[#cons + 1] = handle.MouseLeave:Connect(function()
+        if not activeResizeState or activeResizeState.handle ~= handle then
+            setHandleVisual(1)
+        end
+    end)
+
+    cons[#cons + 1] = handle.InputBegan:Connect(function(input)
+        if input.UserInputType ~= Enum.UserInputType.MouseButton1 and input.UserInputType ~= Enum.UserInputType.Touch then
+            return
+        end
+
+        local vpW, vpH = getViewportSize()
+        local pos = window.Position
+        local startCx = pos.X.Scale * vpW + pos.X.Offset
+        local startCy = pos.Y.Scale * vpH + pos.Y.Offset
+
+        isResizing = true
+        hasCustomSize = true
+        setHandleVisual(0)
+        updateResizeBadge()
+        resizeBadge.Visible = true
+
+        activeResizeState = {
+            handle = handle,
+            dirX = spec.dirX,
+            dirY = spec.dirY,
+            startMouse = input.Position,
+            startLeft = startCx - currentW * 0.5,
+            startRight = startCx + currentW * 0.5,
+            startTop = startCy - currentH * 0.5,
+            startBottom = startCy + currentH * 0.5,
+            setVisual = setHandleVisual,
+            inputObj = input,
+        }
+
+        local endCon
+        endCon = input.Changed:Connect(function()
+            if input.UserInputState == Enum.UserInputState.End then
+                if activeResizeState and activeResizeState.handle == handle then
+                    activeResizeState = nil
+                end
+                isResizing = false
+                setHandleVisual(1)
+                resizeBadge.Visible = false
+                if endCon then endCon:Disconnect() end
+            end
+        end)
+    end)
+end
+
+cons[#cons + 1] = uis.InputChanged:Connect(function(input)
+    if not activeResizeState then return end
+    if input.UserInputType ~= Enum.UserInputType.MouseMovement and input.UserInputType ~= Enum.UserInputType.Touch then
+        return
+    end
+
+    local st = activeResizeState
+    local vpW, vpH = getViewportSize()
+    local dx = input.Position.X - st.startMouse.X
+    local dy = input.Position.Y - st.startMouse.Y
+
+    local newLeft = st.startLeft
+    local newRight = st.startRight
+    local newTop = st.startTop
+    local newBottom = st.startBottom
+
+    if st.dirX == 1 then
+        newRight = math.clamp(st.startRight + dx, st.startLeft + MIN_W, vpW - VIEWPORT_MARGIN)
+    elseif st.dirX == -1 then
+        newLeft = math.clamp(st.startLeft + dx, VIEWPORT_MARGIN, st.startRight - MIN_W)
+    end
+
+    if st.dirY == 1 then
+        newBottom = math.clamp(st.startBottom + dy, st.startTop + MIN_H, vpH - VIEWPORT_MARGIN)
+    elseif st.dirY == -1 then
+        newTop = math.clamp(st.startTop + dy, VIEWPORT_MARGIN, st.startBottom - MIN_H)
+    end
+
+    local newW = newRight - newLeft
+    local newH = newBottom - newTop
+    local newCx = (newLeft + newRight) * 0.5
+    local newCy = (newTop + newBottom) * 0.5
+
+    window.Position = UDim2.new(0.5, math.round(newCx - vpW * 0.5), 0.5, math.round(newCy - vpH * 0.5))
+    applyWindowSize(newW, newH, false)
+    updateResizeBadge()
+end)
+
+cons[#cons + 1] = uis.InputEnded:Connect(function(input)
+    if activeResizeState and (input.UserInputType == Enum.UserInputType.MouseButton1 or input.UserInputType == Enum.UserInputType.Touch) then
+        local st = activeResizeState
+        activeResizeState = nil
+        isResizing = false
+        st.setVisual(1)
+        resizeBadge.Visible = false
+    end
+end)
 
 -- Quick-restore floating pill (draggable, docked out of the way when minimized)
 local restorePill = Instance.new("TextButton")
@@ -16422,18 +16869,21 @@ end)
 local isMinimized = true
 local cooldown = false
 
-local function getTargetSize()
-    return UDim2.fromScale(oldSize.X.Scale * (settings.Window_scale / 100), oldSize.Y.Scale * (settings.Window_scale / 100))
-end
-
 local function minimize()
     if cooldown or isMinimized then return end
+
+    if activeResizeState then
+        activeResizeState.setVisual(1)
+        activeResizeState = nil
+    end
+    isResizing = false
+    resizeBadge.Visible = false
 
     isMinimized = true
     cooldown = true
 
     local shrinkInfo = TweenInfo.new(0.16, Enum.EasingStyle.Quad, Enum.EasingDirection.In)
-    tweenService:Create(script.Parent, shrinkInfo, { Size = UDim2.fromScale(0.02, 0.02) }):Play()
+    tweenService:Create(windowScale, shrinkInfo, { Scale = 0.05 }):Play()
     tweenService:Create(script.Parent.Main, shrinkInfo, { BackgroundTransparency = 1 }):Play()
 
     task.wait(0.16)
@@ -16445,9 +16895,25 @@ end
 
 cons[#cons + 1] = settings.Event:Connect(function(setting, value)
     if setting == "Window_scale" and not isMinimized then
-        script.Parent:TweenSize(UDim2.fromScale(oldSize.X.Scale * (value / 100), oldSize.Y.Scale * (value / 100)), Enum.EasingDirection.Out, Enum.EasingStyle.Quad, 0.25, true)
+        hasCustomSize = false
+        local w, h = getDefaultWindowDimensions(value)
+        applyWindowSize(w, h, true)
+        clampWindowPosition()
     end
 end)
+
+if screenGui then
+    cons[#cons + 1] = screenGui:GetPropertyChangedSignal("AbsoluteSize"):Connect(function()
+        if isMinimized or isResizing then return end
+        if hasCustomSize then
+            applyWindowSize(currentW, currentH, false)
+        else
+            local w, h = getDefaultWindowDimensions()
+            applyWindowSize(w, h, false)
+        end
+        clampWindowPosition()
+    end)
+end
 
 local function maximize()
     if cooldown or not isMinimized then return end
@@ -16456,16 +16922,26 @@ local function maximize()
     cooldown = true
 
     restorePill.Visible = false
-    script.Parent.UIAspectRatioConstraint.AspectRatio = oldRatio
     script.Parent.Main.Contents.Visible = true
     script.Parent.Main.TopbarZone.Visible = true
     script.Parent.Main.Overlay.Visible = false
     script.Parent.Main.Overlay.BackgroundTransparency = 1
+
+    local targetW, targetH = currentW, currentH
+    if not hasCustomSize then
+        targetW, targetH = getDefaultWindowDimensions()
+    end
+    local w, h, logicalW, logicalH, targetScale = computeLogicalAndScale(targetW, targetH)
+    currentW, currentH, currentScale = w, h, targetScale
+
+    window.Size = UDim2.fromOffset(math.round(logicalW), math.round(logicalH))
+    clampWindowPosition()
+    windowScale.Scale = 0.05
     script.Parent.Visible = true
 
     local targetBg = not settings.Transparent and 0 or settings.Has_shadow and 0.2 or 0.05
     local expandInfo = TweenInfo.new(0.18, Enum.EasingStyle.Quad, Enum.EasingDirection.Out)
-    tweenService:Create(script.Parent, expandInfo, { Size = getTargetSize() }):Play()
+    tweenService:Create(windowScale, expandInfo, { Scale = targetScale }):Play()
     tweenService:Create(script.Parent.Main, expandInfo, { BackgroundTransparency = targetBg }):Play()
     tweenService:Create(script.Parent.Shadow, expandInfo, { ImageTransparency = settings.Has_shadow and 0.2 or 1 }):Play()
 
@@ -16511,8 +16987,7 @@ end)
 
 task.spawn(function()
     script.Parent.Shadow.ImageTransparency = 1
-    script.Parent.UIAspectRatioConstraint.AspectRatio = oldRatio
-    script.Parent.Size = UDim2.fromScale(0.05, 0.05)
+    windowScale.Scale = 0.05
     script.Parent.Main.BackgroundTransparency = 1
     script.Parent.Main.Contents.Visible = false
     script.Parent.Main.Overlay.Visible = false

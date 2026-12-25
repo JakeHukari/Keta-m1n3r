@@ -349,7 +349,7 @@ do -- Set properties
     objects["Instance1"]["BackgroundColor3"] = Color3.new(1, 1, 1);
     objects["Instance1"]["Selected"] = false;
     objects["Instance1"]["TextSize"] = 14;
-    objects["Instance1"]["Size"] = UDim2.new(0.6000000238418579, 0, 0.6000000238418579, 0);
+    objects["Instance1"]["Size"] = UDim2.new(0.5, 0, 0.5, 0);
     objects["Instance1"]["BackgroundTransparency"] = 1;
     objects["Instance1"]["TextWrapped"] = false;
     objects["Instance1"]["ClipsDescendants"] = false;
@@ -16361,8 +16361,8 @@ local MIN_H = 210
 local MIN_SCALE = 0.45
 local MAX_SCALE = 3.0
 local VIEWPORT_MARGIN = 8
-local DEFAULT_DESKTOP_FRAC = 0.60 -- 50% larger than original 0.40 default
-local DEFAULT_TOUCH_FRAC = 0.85
+local DEFAULT_DESKTOP_FRAC = 0.50 -- 25% larger than original 0.40 default
+local DEFAULT_TOUCH_FRAC = 0.80
 
 local aspectConstraint = window:FindFirstChildOfClass("UIAspectRatioConstraint")
 if aspectConstraint then

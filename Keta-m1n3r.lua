@@ -14080,18 +14080,21 @@ end
         local script = objects["Instance7"];
 return function(shared)
     local onClose = shared.OnCloseEvent.Event
+    local cons = shared.Connections
     local hooks = shared:AddObject({ })
+    local closed = false
 
-    onClose:Connect(function()
+    local function closeHooks()
+        closed = true
         for i = #hooks, 1, -1 do
             local v = hooks[i]
-            if v[1] == "F" then
-                pcall(getfenv().hookfunction, v[2], v[3])
-            else
-                pcall(getfenv().hookmetamethod, game, v[2], v[3])
+            if v then
+                v.active = false
             end
         end
-    end)
+    end
+
+    cons[#cons + 1] = onClose:Connect(closeHooks)
 
     local function isc(f)
         return (getfenv().iscclosure and getfenv().iscclosure(f) or not getfenv().iscclosure) and debug.info(f, "s") == "[C]" and (debug.getinfo and debug.getinfo(f).what == "C" and debug.getinfo(f).source:match("%[C%]") or not debug.getinfo)
@@ -14115,45 +14118,47 @@ return function(shared)
 
     local loggedMetaMethods = shared:AddObject({ })
     return shared:AddObject({
+        Close = closeHooks,
         HookFunction = function(target, new)
             local old
+            local record = shared:AddObject({ "F", target, nil, active = true })
             local function hooked(...)
+                if closed or not record.active then
+                    return old(...)
+                end
                 return new(old, ...)
             end
 
             old = getfenv().hookfunction(target, safeClosure(target, hooked))
-            table.insert(hooks, shared:AddObject({ "F", target, old }))
+            record[3] = old
+            table.insert(hooks, record)
 
             return target -- we don't need to slide the old function
         end,
         UnHookFunction = function(target)
-            while true do
-                local found = false
-                for idx, hook in hooks do
-                    if hook[1] == "F" and hook[2] == target then
-                        found = idx
-                        break
-                    end
-                end
-
-                if found then
-                    local found = table.remove(hooks, found)
-                    getfenv().hookfunction(found[2], found[3])
-                else
-                    break
+            for idx = #hooks, 1, -1 do
+                local hook = hooks[idx]
+                if hook[1] == "F" and hook[2] == target then
+                    hook.active = false
+                    table.remove(hooks, idx)
                 end
             end
         end,
         HookMetaMethod = function(method, new)
             local old
+            local record = shared:AddObject({ "MM", method, nil, active = true })
             local function hooked(...)
+                if closed or not record.active then
+                    return old(...)
+                end
                 return new(old, ...)
             end
 
             old = getfenv().hookmetamethod(game, method, safeClosure(pcall, hooked)) -- used pcall as random C closure; pcall was not affected
+            record[3] = old
             if not loggedMetaMethods[method] then
                 loggedMetaMethods[method] = true
-                table.insert(hooks, shared:AddObject({ "MM", method, old }))
+                table.insert(hooks, record)
             end
 
             -- we don't need to return function
@@ -16955,19 +16960,57 @@ cons[#cons + 1] = restorePill.MouseButton1Click:Connect(function()
 end)
 
 cons[#cons+1] = script.Parent.Main.TopbarZone.Buttons.Minimize.MouseButton1Click:Connect(minimize)
+local isClosing = false
 cons[#cons+1] = script.Parent.Main.TopbarZone.Buttons.Close.MouseButton1Click:Connect(function()
-    settings.Save()
+    if isClosing then return end
+    isClosing = true
 
-    shared.OnCloseEvent:Fire()
-    shared.Global[shared._idx] = nil
+    -- Immediately switch all hooks to pure passthrough BEFORE firing OnCloseEvent
+    -- (prevents re-hooking C closures/metamethods while BindableEvent:Fire/__namecall is on the call stack)
+    if shared.HookFunction and shared.HookFunction.Close then
+        pcall(shared.HookFunction.Close)
+    end
 
-    restorePill:Destroy()
-    script.Parent:Destroy()
-    for i, v in cons do
+    if activeResizeState then
+        activeResizeState = nil
+    end
+    isResizing = false
+
+    window.Visible = false
+    restorePill.Visible = false
+
+    pcall(settings.Save)
+    pcall(function()
+        shared.OnCloseEvent:Fire()
+    end)
+    if shared.Global and shared._idx then
+        shared.Global[shared._idx] = nil
+    end
+
+    for i = #cons, 1, -1 do
+        local v = cons[i]
+        cons[i] = nil
         if v and v.Connected then
-            v:Disconnect()
+            pcall(function()
+                v:Disconnect()
+            end)
         end
     end
+
+    task.defer(function()
+        pcall(function()
+            if restorePill and restorePill.Parent then
+                restorePill:Destroy()
+            end
+        end)
+        pcall(function()
+            if screenGui and screenGui.Parent then
+                screenGui:Destroy()
+            elseif window and window.Parent then
+                window:Destroy()
+            end
+        end)
+    end)
 end)
 
 cons[#cons + 1] = game:GetService("Players").PlayerRemoving:Connect(function(plr)

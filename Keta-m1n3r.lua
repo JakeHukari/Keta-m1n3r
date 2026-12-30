@@ -7951,7 +7951,8 @@ return {
     { "1.2", "Fixed lags who been caused by Script scanner & improved it's speed, added ability to hook arguments in remote & event spies." },
     { "1.3", "Added changelogs, fixed http spy error (not fatal) on bad executors, added memory scanner. <b>Now unavailable pages such as memory scanner not visible on unsupported executors.</b>" },
     { "2.0", "Keta-m1n3r Release: modernized dark IDE UI/UX, pickaxe rebrand, quick minimize floating pill (~ toggle), Script Scanner exporter, dedicated Asset Explorer & Exporter (Studio .rbxmx + JSON, Workspace/Storage scopes & attribute presets), spy pause/reset/replay controls, and major bug/leak fixes." },
-    { "2.1", "Unified Network & Event Inspector: condensed Remote Spy, Event Spy, and HTTP Spy into a single tabbed DevTools workbench with live Edit & Resend, real-time Intercept (Hold / Edit / Forward / Drop), exact Response & latency viewer, Repeat burst replay, and a dedicated Rules manager." }
+    { "2.1", "Unified Network & Event Inspector: condensed Remote Spy, Event Spy, and HTTP Spy into a single tabbed DevTools workbench with live Edit & Resend, real-time Intercept (Hold / Edit / Forward / Drop), exact Response & latency viewer, Repeat burst replay, and a dedicated Rules manager." },
+    { "2.2", "Inspector Workspace Auto-Logger: toggleable Logger tool inside the Inspector that creates a date/time-stamped session folder under KetaM1n3r/Logs/<PlaceId>/<Timestamp> with 3 sub-folders (Remotes, Events, HTTP) and automatically writes every observed remote, bindable event, and HTTP request (including async responses & intercept edits) to disk in .lua or .json format." }
 }
     end;
 
@@ -12047,13 +12048,13 @@ return function(shared, page)
     tabGroup.Name = "TabGroup"
     tabGroup.Parent = topBar
     tabGroup.Position = UDim2.new(0, 6, 0.14, 0)
-    tabGroup.Size = UDim2.new(0.46, 0, 0.72, 0)
+    tabGroup.Size = UDim2.new(0.39, 0, 0.72, 0)
     tabGroup.BackgroundTransparency = 1
 
     local tabLayout = Instance.new("UIListLayout")
     tabLayout.FillDirection = Enum.FillDirection.Horizontal
     tabLayout.VerticalAlignment = Enum.VerticalAlignment.Center
-    tabLayout.Padding = UDim.new(0, 5)
+    tabLayout.Padding = UDim.new(0, 4)
     tabLayout.SortOrder = Enum.SortOrder.LayoutOrder
     tabLayout.Parent = tabGroup
 
@@ -12067,11 +12068,12 @@ return function(shared, page)
     for _, def in tabDefs do
         local tb = makePillButton(tabGroup, def.label .. " (0)", palette.surface, 0.55, palette.muted)
         tb.Name = "Tab_" .. def.id
-        tb.Size = UDim2.new(0.31, 0, 1, 0)
+        tb.Size = UDim2.new(0.333, -4, 1, 0)
         tb.LayoutOrder = def.order
         tb.FontFace = fontBold
         tb.TextScaled = false
-        tb.TextSize = 12
+        tb.TextSize = 11
+        tb.TextTruncate = Enum.TextTruncate.AtEnd
         tabButtons[def.id] = { btn = tb, label = def.label }
     end
 
@@ -12081,32 +12083,44 @@ return function(shared, page)
     ctrlGroup.Parent = topBar
     ctrlGroup.AnchorPoint = Vector2.new(1, 0.5)
     ctrlGroup.Position = UDim2.new(1, -6, 0.5, 0)
-    ctrlGroup.Size = UDim2.new(0.51, 0, 0.72, 0)
+    ctrlGroup.Size = UDim2.new(0.58, 0, 0.72, 0)
     ctrlGroup.BackgroundTransparency = 1
 
     local ctrlLayout = Instance.new("UIListLayout")
     ctrlLayout.FillDirection = Enum.FillDirection.Horizontal
     ctrlLayout.HorizontalAlignment = Enum.HorizontalAlignment.Right
     ctrlLayout.VerticalAlignment = Enum.VerticalAlignment.Center
-    ctrlLayout.Padding = UDim.new(0, 5)
+    ctrlLayout.Padding = UDim.new(0, 4)
     ctrlLayout.SortOrder = Enum.SortOrder.LayoutOrder
     ctrlLayout.Parent = ctrlGroup
 
     local recordBtn = makePillButton(ctrlGroup, "● Rec", palette.surface, 0.15, palette.green)
-    recordBtn.Size = UDim2.new(0.22, 0, 1, 0)
+    recordBtn.Size = UDim2.new(0.16, -4, 1, 0)
+    recordBtn.TextSize = 11
     recordBtn.LayoutOrder = 1
 
+    local loggerBtn = makePillButton(ctrlGroup, "Log: Off", palette.surface, 0.25, palette.muted)
+    loggerBtn.Size = UDim2.new(0.23, -4, 1, 0)
+    loggerBtn.TextSize = 11
+    loggerBtn.TextTruncate = Enum.TextTruncate.AtEnd
+    loggerBtn.LayoutOrder = 2
+
     local interceptBtn = makePillButton(ctrlGroup, "Intercept: Off", palette.surface, 0.25, palette.muted)
-    interceptBtn.Size = UDim2.new(0.34, 0, 1, 0)
-    interceptBtn.LayoutOrder = 2
+    interceptBtn.Size = UDim2.new(0.27, -4, 1, 0)
+    interceptBtn.TextSize = 11
+    interceptBtn.TextTruncate = Enum.TextTruncate.AtEnd
+    interceptBtn.LayoutOrder = 3
 
     local clearBtn = makePillButton(ctrlGroup, "Clear", palette.surface, 0.25, palette.text)
-    clearBtn.Size = UDim2.new(0.18, 0, 1, 0)
-    clearBtn.LayoutOrder = 3
+    clearBtn.Size = UDim2.new(0.13, -4, 1, 0)
+    clearBtn.TextSize = 11
+    clearBtn.LayoutOrder = 4
 
     local resetBtn = makePillButton(ctrlGroup, "Reset Rules", palette.surface, 0.25, palette.muted)
-    resetBtn.Size = UDim2.new(0.23, 0, 1, 0)
-    resetBtn.LayoutOrder = 4
+    resetBtn.Size = UDim2.new(0.21, -4, 1, 0)
+    resetBtn.TextSize = 11
+    resetBtn.TextTruncate = Enum.TextTruncate.AtEnd
+    resetBtn.LayoutOrder = 5
 
     -- 2. Main Split Workspace
     local workspaceFrame = Instance.new("Frame")
@@ -12363,7 +12377,7 @@ return function(shared, page)
     dropBtn.TextSize = 11
     dropBtn.LayoutOrder = 3
 
-    -- Sub-Tabs Bar (Edit & Resend | Response | Code | Rules)
+    -- Sub-Tabs Bar (Edit & Resend | Response | Code | Rules | Logger)
     local subTabBar = Instance.new("Frame")
     subTabBar.Name = "SubTabBar"
     subTabBar.Parent = rightPane
@@ -12373,20 +12387,22 @@ return function(shared, page)
 
     local subTabLayout = Instance.new("UIListLayout")
     subTabLayout.FillDirection = Enum.FillDirection.Horizontal
-    subTabLayout.Padding = UDim.new(0, 5)
+    subTabLayout.Padding = UDim.new(0, 4)
     subTabLayout.SortOrder = Enum.SortOrder.LayoutOrder
     subTabLayout.Parent = subTabBar
 
     local subTabButtons = { }
     for idx, def in {
-        { id = "edit", label = "Edit & Resend" },
-        { id = "response", label = "Response" },
-        { id = "code", label = "Code" },
-        { id = "rules", label = "Rules (0)" }
+        { id = "edit", label = "Edit & Resend", w = 0.23 },
+        { id = "response", label = "Response", w = 0.19 },
+        { id = "code", label = "Code", w = 0.16 },
+        { id = "rules", label = "Rules (0)", w = 0.20 },
+        { id = "logger", label = "Logger", w = 0.22 }
     } do
         local sb = makePillButton(subTabBar, def.label, palette.surface, 0.45, palette.muted)
-        sb.Size = UDim2.new(0.24, 0, 1, 0)
+        sb.Size = UDim2.new(def.w, -4, 1, 0)
         sb.TextSize = 11
+        sb.TextTruncate = Enum.TextTruncate.AtEnd
         sb.FontFace = fontBold
         sb.LayoutOrder = idx
         subTabButtons[def.id] = sb
@@ -12625,14 +12641,1113 @@ return function(shared, page)
     rulesLayout.SortOrder = Enum.SortOrder.LayoutOrder
     rulesLayout.Parent = rulesList
 
-    -- =========================================================
-    -- UI REFRESH & SELECTION LOGIC
-    -- =========================================================
     local function setStatus(text, color)
         statusToast.Text = text
         statusToast.TextColor3 = color or palette.muted
     end
 
+    -- ---- SUB-VIEW 5: WORKSPACE AUTO-LOGGER ----
+    -- Encapsulated in a single table + IIFE so it gets its own Luau local register frame
+    local logger = {
+        enabled = false,
+        format = "lua", -- "lua" | "json"
+        bypassSpamCap = true,
+        respectIgnore = true,
+        session = nil,
+        lastSession = nil,
+        writeQueue = { },
+        writerRunning = false,
+        feedOrder = (2 ^ 30),
+        feedRows = { }
+    }
+
+    ;(function()
+        local env = getfenv()
+        local function getExecFn(name)
+            if type(env[name]) == "function" then
+                return env[name]
+            end
+            if type(genv) == "table" and type(genv[name]) == "function" then
+                return genv[name]
+            end
+            return nil
+        end
+
+        local execWriteFile = getExecFn("writefile")
+        local execMakeFolder = getExecFn("makefolder")
+        local execIsFolder = getExecFn("isfolder")
+        local canWriteFiles = type(execWriteFile) == "function" and type(execMakeFolder) == "function"
+        logger.canWriteFiles = canWriteFiles
+
+        local SUBFOLDER_MAP = {
+            remotes = "Remotes",
+            events = "Events",
+            http = "HTTP"
+        }
+
+        local function sanitizeFsSegment(segment, maxLen)
+            local cleaned = tostring(segment or "")
+                :gsub("[<>:\"/\\|%?%*%c]", "_")
+                :gsub("%s+", "_")
+                :gsub("_+", "_")
+                :gsub("^[_%.]+", "")
+                :gsub("[_%.]+$", "")
+            if cleaned == "" or cleaned == "." or cleaned == ".." then
+                cleaned = "unnamed"
+            end
+            if maxLen and #cleaned > maxLen then
+                cleaned = cleaned:sub(1, maxLen):gsub("[_%.]+$", "")
+                if cleaned == "" then
+                    cleaned = "unnamed"
+                end
+            end
+            return cleaned
+        end
+
+        local function normalizeBasePath(rawPath)
+            local normalized = tostring(rawPath or "")
+                :gsub("\\", "/")
+                :gsub("^%s+", "")
+                :gsub("%s+$", "")
+                :gsub("^/+", "")
+                :gsub("/+$", "")
+            local parts = { }
+            for _, part in normalized:split("/") do
+                if part ~= "" and part ~= "." then
+                    if part == ".." then
+                        return nil, "Base path cannot contain '..'"
+                    end
+                    parts[#parts + 1] = sanitizeFsSegment(part, 80)
+                end
+            end
+            if #parts == 0 then
+                return nil, "Please enter a valid workspace folder path."
+            end
+            return table.concat(parts, "/"), nil, parts
+        end
+
+        local function ensureFolderPath(parts)
+            local current = ""
+            for _, part in parts do
+                current = current == "" and part or (current .. "/" .. part)
+                local exists = false
+                if execIsFolder then
+                    local okCheck, res = pcall(execIsFolder, current)
+                    exists = okCheck and res
+                end
+                if not exists then
+                    local okMk, err = pcall(execMakeFolder, current)
+                    if not okMk then
+                        return false, ("Failed to create folder '%s': %s"):format(current, tostring(err))
+                    end
+                end
+            end
+            return true
+        end
+
+        local function getTimestampParts()
+            local okLoc, folderStamp = pcall(os.date, "%Y-%m-%d_%H-%M-%S")
+            if not okLoc or type(folderStamp) ~= "string" or folderStamp == "" then
+                folderStamp = tostring(os.time())
+            end
+            local okLocalIso, localIso = pcall(os.date, "%Y-%m-%d %H:%M:%S")
+            if not okLocalIso or type(localIso) ~= "string" then
+                localIso = folderStamp
+            end
+            local okUtc, utcIso = pcall(os.date, "!%Y-%m-%dT%H:%M:%SZ")
+            if not okUtc or type(utcIso) ~= "string" then
+                utcIso = localIso
+            end
+            return sanitizeFsSegment(folderStamp, 40), localIso, utcIso
+        end
+
+        local function wrapLongComment(title, body)
+            local text = tostring(body or "")
+            local eq = ""
+            while text:find("]" .. eq .. "]", 1, true) do
+                eq ..= "="
+            end
+            return ("--[%s[ %s\n%s\n]%s]"):format(eq, title, text, eq)
+        end
+
+        -- Build Logger Sub-View UI
+        local loggerView = Instance.new("Frame")
+        loggerView.Name = "LoggerView"
+        loggerView.Parent = contentHost
+        loggerView.Size = UDim2.fromScale(1, 1)
+        loggerView.BackgroundTransparency = 1
+        loggerView.Visible = false
+        logger.view = loggerView
+
+        -- Row 1: Control Card
+        local ctrlCard = Instance.new("Frame")
+        ctrlCard.Name = "ControlCard"
+        ctrlCard.Parent = loggerView
+        ctrlCard.Position = UDim2.new(0, 0, 0, 0)
+        ctrlCard.Size = UDim2.new(1, 0, 0, 40)
+        ctrlCard.BackgroundColor3 = palette.bg
+        ctrlCard.BackgroundTransparency = 0.15
+        ctrlCard.BorderSizePixel = 0
+        addCorner(ctrlCard, UDim.new(0, 6))
+        addStroke(ctrlCard, palette.divider, 0.35)
+
+        local toggleMainBtn = makePillButton(ctrlCard, canWriteFiles and "● Start Logger" or "FS Unavailable", palette.surface, 0.18, canWriteFiles and palette.green or palette.danger)
+        toggleMainBtn.Position = UDim2.new(0, 6, 0.5, -13)
+        toggleMainBtn.Size = UDim2.new(0.34, 0, 0, 26)
+        toggleMainBtn.FontFace = fontBold
+        toggleMainBtn.TextSize = 11
+
+        local loggerStatusLbl = Instance.new("TextLabel")
+        loggerStatusLbl.Parent = ctrlCard
+        loggerStatusLbl.Position = UDim2.new(0.34, 14, 0, 0)
+        loggerStatusLbl.Size = UDim2.new(0.66, -20, 1, 0)
+        loggerStatusLbl.BackgroundTransparency = 1
+        loggerStatusLbl.Text = canWriteFiles
+            and "Idle — toggle to create a timestamped folder with Remotes / Events / HTTP."
+            or "Executor does not support writefile / makefolder."
+        loggerStatusLbl.TextColor3 = canWriteFiles and palette.muted or palette.danger
+        loggerStatusLbl.TextSize = 11
+        loggerStatusLbl.TextXAlignment = Enum.TextXAlignment.Left
+        loggerStatusLbl.TextTruncate = Enum.TextTruncate.AtEnd
+        loggerStatusLbl.FontFace = fontMedium
+
+        -- Row 2: Workspace Path Card
+        local pathCard = Instance.new("Frame")
+        pathCard.Name = "PathCard"
+        pathCard.Parent = loggerView
+        pathCard.Position = UDim2.new(0, 0, 0, 46)
+        pathCard.Size = UDim2.new(1, 0, 0, 52)
+        pathCard.BackgroundColor3 = palette.bg
+        pathCard.BackgroundTransparency = 0.15
+        pathCard.BorderSizePixel = 0
+        addCorner(pathCard, UDim.new(0, 6))
+        addStroke(pathCard, palette.divider, 0.35)
+
+        local baseLbl = Instance.new("TextLabel")
+        baseLbl.Parent = pathCard
+        baseLbl.Position = UDim2.new(0, 8, 0, 5)
+        baseLbl.Size = UDim2.new(0, 36, 0, 22)
+        baseLbl.BackgroundTransparency = 1
+        baseLbl.Text = "Base:"
+        baseLbl.TextColor3 = palette.muted
+        baseLbl.TextSize = 11
+        baseLbl.TextXAlignment = Enum.TextXAlignment.Left
+        baseLbl.FontFace = fontMedium
+
+        local baseInputHolder = Instance.new("Frame")
+        baseInputHolder.Parent = pathCard
+        baseInputHolder.Position = UDim2.new(0, 46, 0, 5)
+        baseInputHolder.Size = UDim2.new(1, -132, 0, 22)
+        baseInputHolder.BackgroundColor3 = palette.panel
+        baseInputHolder.BackgroundTransparency = 0.1
+        baseInputHolder.BorderSizePixel = 0
+        addCorner(baseInputHolder, UDim.new(0, 4))
+        addStroke(baseInputHolder, palette.border, 0.45)
+
+        local basePathInput = Instance.new("TextBox")
+        basePathInput.Parent = baseInputHolder
+        basePathInput.Position = UDim2.new(0, 6, 0, 0)
+        basePathInput.Size = UDim2.new(1, -12, 1, 0)
+        basePathInput.BackgroundTransparency = 1
+        basePathInput.Text = "KetaM1n3r/Logs/" .. tostring(game.PlaceId)
+        basePathInput.PlaceholderText = "KetaM1n3r/Logs/<PlaceId>"
+        basePathInput.PlaceholderColor3 = palette.muted
+        basePathInput.TextColor3 = palette.text
+        basePathInput.TextSize = 11
+        basePathInput.TextXAlignment = Enum.TextXAlignment.Left
+        basePathInput.ClearTextOnFocus = false
+        basePathInput.FontFace = fontRegular
+
+        local copySessionBtn = makePillButton(pathCard, "Copy Path", palette.surface, 0.2, palette.text)
+        copySessionBtn.AnchorPoint = Vector2.new(1, 0)
+        copySessionBtn.Position = UDim2.new(1, -6, 0, 5)
+        copySessionBtn.Size = UDim2.new(0, 74, 0, 22)
+        copySessionBtn.TextSize = 10
+
+        local sessionPathLbl = Instance.new("TextLabel")
+        sessionPathLbl.Parent = pathCard
+        sessionPathLbl.Position = UDim2.new(0, 8, 0, 30)
+        sessionPathLbl.Size = UDim2.new(1, -16, 0, 18)
+        sessionPathLbl.BackgroundTransparency = 1
+        sessionPathLbl.Text = "Session: (not started)  •  Sub-folders: Remotes / Events / HTTP"
+        sessionPathLbl.TextColor3 = palette.muted
+        sessionPathLbl.TextSize = 10
+        sessionPathLbl.TextXAlignment = Enum.TextXAlignment.Left
+        sessionPathLbl.TextTruncate = Enum.TextTruncate.AtEnd
+        sessionPathLbl.FontFace = fontRegular
+
+        -- Row 3: 3 Sub-Folder Counter Cards
+        local statsRow = Instance.new("Frame")
+        statsRow.Name = "StatsRow"
+        statsRow.Parent = loggerView
+        statsRow.Position = UDim2.new(0, 0, 0, 104)
+        statsRow.Size = UDim2.new(1, 0, 0, 42)
+        statsRow.BackgroundTransparency = 1
+
+        local statsLayout = Instance.new("UIListLayout")
+        statsLayout.FillDirection = Enum.FillDirection.Horizontal
+        statsLayout.Padding = UDim.new(0, 5)
+        statsLayout.SortOrder = Enum.SortOrder.LayoutOrder
+        statsLayout.Parent = statsRow
+
+        local statCountLabels = { }
+        for idx, cardDef in {
+            { key = "remotes", title = "Remotes/", color = palette.accent },
+            { key = "events", title = "Events/", color = palette.amber },
+            { key = "http", title = "HTTP/", color = palette.cyan }
+        } do
+            local card = Instance.new("Frame")
+            card.Parent = statsRow
+            card.Size = UDim2.new(0.333, -4, 1, 0)
+            card.BackgroundColor3 = palette.bg
+            card.BackgroundTransparency = 0.15
+            card.BorderSizePixel = 0
+            card.LayoutOrder = idx
+            addCorner(card, UDim.new(0, 6))
+            addStroke(card, palette.divider, 0.35)
+
+            local bar = Instance.new("Frame")
+            bar.Parent = card
+            bar.Position = UDim2.new(0, 0, 0.16, 0)
+            bar.Size = UDim2.new(0, 3, 0.68, 0)
+            bar.BackgroundColor3 = cardDef.color
+            bar.BorderSizePixel = 0
+            addCorner(bar, UDim.new(1, 0))
+
+            local tLbl = Instance.new("TextLabel")
+            tLbl.Parent = card
+            tLbl.Position = UDim2.new(0, 10, 0, 3)
+            tLbl.Size = UDim2.new(1, -16, 0, 15)
+            tLbl.BackgroundTransparency = 1
+            tLbl.Text = cardDef.title
+            tLbl.TextColor3 = cardDef.color
+            tLbl.TextSize = 10
+            tLbl.TextXAlignment = Enum.TextXAlignment.Left
+            tLbl.FontFace = fontBold
+
+            local cLbl = Instance.new("TextLabel")
+            cLbl.Parent = card
+            cLbl.Position = UDim2.new(0, 10, 0, 18)
+            cLbl.Size = UDim2.new(1, -16, 0, 20)
+            cLbl.BackgroundTransparency = 1
+            cLbl.Text = "0 files"
+            cLbl.TextColor3 = palette.text
+            cLbl.TextSize = 12
+            cLbl.TextXAlignment = Enum.TextXAlignment.Left
+            cLbl.FontFace = fontBold
+
+            statCountLabels[cardDef.key] = cLbl
+        end
+
+        -- Row 4: Options Bar
+        local optsRow = Instance.new("Frame")
+        optsRow.Name = "OptionsRow"
+        optsRow.Parent = loggerView
+        optsRow.Position = UDim2.new(0, 0, 0, 152)
+        optsRow.Size = UDim2.new(1, 0, 0, 24)
+        optsRow.BackgroundTransparency = 1
+
+        local optsLayout = Instance.new("UIListLayout")
+        optsLayout.FillDirection = Enum.FillDirection.Horizontal
+        optsLayout.Padding = UDim.new(0, 5)
+        optsLayout.SortOrder = Enum.SortOrder.LayoutOrder
+        optsLayout.Parent = optsRow
+
+        local fmtToggleBtn = makePillButton(optsRow, "Format: .lua", palette.surface, 0.2, palette.cyan)
+        fmtToggleBtn.Size = UDim2.new(0.28, -4, 1, 0)
+        fmtToggleBtn.TextSize = 10
+        fmtToggleBtn.LayoutOrder = 1
+
+        local spamToggleBtn = makePillButton(optsRow, "Spam Cap: Bypass", palette.green, 0.78, palette.green)
+        spamToggleBtn.Size = UDim2.new(0.36, -4, 1, 0)
+        spamToggleBtn.TextSize = 10
+        spamToggleBtn.LayoutOrder = 2
+
+        local ignoreToggleBtn = makePillButton(optsRow, "Ignore Rules: Respect", palette.surface, 0.2, palette.text)
+        ignoreToggleBtn.Size = UDim2.new(0.36, -4, 1, 0)
+        ignoreToggleBtn.TextSize = 10
+        ignoreToggleBtn.LayoutOrder = 3
+
+        -- Row 5: Live File Feed
+        local feedFrame = Instance.new("Frame")
+        feedFrame.Name = "FeedFrame"
+        feedFrame.Parent = loggerView
+        feedFrame.Position = UDim2.new(0, 0, 0, 182)
+        feedFrame.Size = UDim2.new(1, 0, 1, -182)
+        feedFrame.BackgroundColor3 = palette.bg
+        feedFrame.BackgroundTransparency = 0.15
+        feedFrame.BorderSizePixel = 0
+        feedFrame.ClipsDescendants = true
+        addCorner(feedFrame, UDim.new(0, 6))
+        addStroke(feedFrame, palette.divider, 0.35)
+
+        local feedHeader = Instance.new("TextLabel")
+        feedHeader.Parent = feedFrame
+        feedHeader.Position = UDim2.new(0, 8, 0, 4)
+        feedHeader.Size = UDim2.new(0.65, -8, 0, 16)
+        feedHeader.BackgroundTransparency = 1
+        feedHeader.Text = "Auto-Saved Files (click row to copy path)"
+        feedHeader.TextColor3 = palette.muted
+        feedHeader.TextSize = 10
+        feedHeader.TextXAlignment = Enum.TextXAlignment.Left
+        feedHeader.FontFace = fontBold
+
+        local feedSummaryLbl = Instance.new("TextLabel")
+        feedSummaryLbl.Parent = feedFrame
+        feedSummaryLbl.AnchorPoint = Vector2.new(1, 0)
+        feedSummaryLbl.Position = UDim2.new(1, -8, 0, 4)
+        feedSummaryLbl.Size = UDim2.new(0.35, -8, 0, 16)
+        feedSummaryLbl.BackgroundTransparency = 1
+        feedSummaryLbl.Text = "Total: 0"
+        feedSummaryLbl.TextColor3 = palette.muted
+        feedSummaryLbl.TextSize = 10
+        feedSummaryLbl.TextXAlignment = Enum.TextXAlignment.Right
+        feedSummaryLbl.FontFace = fontRegular
+
+        local feedList = Instance.new("ScrollingFrame")
+        feedList.Name = "FeedList"
+        feedList.Parent = feedFrame
+        feedList.Position = UDim2.new(0, 6, 0, 22)
+        feedList.Size = UDim2.new(1, -12, 1, -26)
+        feedList.BackgroundTransparency = 1
+        feedList.BorderSizePixel = 0
+        feedList.ScrollBarThickness = 3
+        feedList.ScrollBarImageColor3 = palette.border
+        feedList.CanvasSize = UDim2.new(0, 0, 0, 0)
+        feedList.AutomaticCanvasSize = Enum.AutomaticSize.Y
+
+        local feedLayout = Instance.new("UIListLayout")
+        feedLayout.Padding = UDim.new(0, 3)
+        feedLayout.SortOrder = Enum.SortOrder.LayoutOrder
+        feedLayout.Parent = feedList
+
+        local feedEmptyLbl = Instance.new("TextLabel")
+        feedEmptyLbl.Parent = feedFrame
+        feedEmptyLbl.Position = UDim2.new(0, 10, 0, 34)
+        feedEmptyLbl.Size = UDim2.new(1, -20, 0, 36)
+        feedEmptyLbl.BackgroundTransparency = 1
+        feedEmptyLbl.Text = "No files logged yet.\nToggle Logger ON to start saving every observed Remote, Event, and HTTP request."
+        feedEmptyLbl.TextColor3 = palette.muted
+        feedEmptyLbl.TextSize = 11
+        feedEmptyLbl.TextWrapped = true
+        feedEmptyLbl.FontFace = fontRegular
+
+        local function updateFeedRowStatus(row, text, color)
+            if not alive or not row or not row.Parent then return end
+            local st = row:FindFirstChild("Badge")
+            if st then
+                st.Text = text
+                st.TextColor3 = color
+                st.BackgroundColor3 = color
+            end
+        end
+
+        local function addFeedRow(tab, relPath, fullPath)
+            if not alive then return nil end
+            feedEmptyLbl.Visible = false
+            logger.feedOrder -= 1
+
+            local row = Instance.new("TextButton")
+            row.Parent = feedList
+            row.Size = UDim2.new(1, -2, 0, 22)
+            row.BackgroundColor3 = palette.surface
+            row.BackgroundTransparency = 0.45
+            row.BorderSizePixel = 0
+            row.AutoButtonColor = false
+            row.Text = ""
+            row.LayoutOrder = logger.feedOrder
+            addCorner(row, UDim.new(0, 4))
+
+            local catColor = tab == "remotes" and palette.accent or (tab == "events" and palette.amber or palette.cyan)
+            local catTag = tab == "remotes" and "REM" or (tab == "events" and "EVT" or "HTTP")
+
+            local pill = Instance.new("TextLabel")
+            pill.Parent = row
+            pill.Position = UDim2.new(0, 4, 0.5, -7)
+            pill.Size = UDim2.new(0, 32, 0, 14)
+            pill.BackgroundColor3 = catColor
+            pill.BackgroundTransparency = 0.8
+            pill.Text = catTag
+            pill.TextColor3 = catColor
+            pill.TextSize = 9
+            pill.FontFace = fontBold
+            addCorner(pill, UDim.new(0, 3))
+
+            local pathTxt = Instance.new("TextLabel")
+            pathTxt.Parent = row
+            pathTxt.Position = UDim2.new(0, 40, 0, 0)
+            pathTxt.Size = UDim2.new(1, -92, 1, 0)
+            pathTxt.BackgroundTransparency = 1
+            pathTxt.Text = relPath
+            pathTxt.TextColor3 = palette.text
+            pathTxt.TextSize = 10
+            pathTxt.TextXAlignment = Enum.TextXAlignment.Left
+            pathTxt.TextTruncate = Enum.TextTruncate.AtEnd
+            pathTxt.FontFace = fontRegular
+
+            local badge = Instance.new("TextLabel")
+            badge.Name = "Badge"
+            badge.Parent = row
+            badge.AnchorPoint = Vector2.new(1, 0.5)
+            badge.Position = UDim2.new(1, -4, 0.5, 0)
+            badge.Size = UDim2.new(0, 42, 0, 14)
+            badge.BackgroundColor3 = palette.muted
+            badge.BackgroundTransparency = 0.82
+            badge.Text = "QUEUE"
+            badge.TextColor3 = palette.muted
+            badge.TextSize = 8
+            badge.FontFace = fontBold
+            addCorner(badge, UDim.new(0, 3))
+
+            cons[#cons + 1] = row.MouseButton1Click:Connect(function()
+                clipboard(fullPath)
+                local prev = badge.Text
+                badge.Text = "COPIED"
+                task.delay(0.8, function()
+                    if alive and badge and badge.Parent and badge.Text == "COPIED" then
+                        badge.Text = prev
+                    end
+                end)
+            end)
+
+            table.insert(logger.feedRows, 1, row)
+            while #logger.feedRows > 50 do
+                local oldRow = table.remove(logger.feedRows)
+                if oldRow then oldRow:Destroy() end
+            end
+
+            return row
+        end
+
+        local function clearFeedRows()
+            for _, row in logger.feedRows do
+                if row and row.Parent then
+                    row:Destroy()
+                end
+            end
+            table.clear(logger.feedRows)
+            feedEmptyLbl.Visible = true
+        end
+
+        local function refreshLoggerUI()
+            if not alive then return end
+            local activeSess = logger.session or logger.lastSession
+            local counts = activeSess and activeSess.counts or { total = 0, remotes = 0, events = 0, http = 0, failed = 0 }
+
+            -- Top bar quick toggle button
+            if not canWriteFiles then
+                loggerBtn.Text = "Log [N/A]"
+                setButtonStyle(loggerBtn, palette.surface, 0.45, palette.muted, palette.border)
+            elseif logger.enabled then
+                loggerBtn.Text = "● Log (" .. tostring(counts.total) .. ")"
+                setButtonStyle(loggerBtn, palette.green, 0.74, palette.green, palette.green)
+            else
+                loggerBtn.Text = "Log: Off"
+                setButtonStyle(loggerBtn, palette.surface, 0.25, palette.muted, palette.border)
+            end
+
+            -- Sub-tab indicator
+            subTabButtons.logger.Text = logger.enabled and "Logger ●" or "Logger"
+
+            -- Main card
+            if not canWriteFiles then
+                toggleMainBtn.Text = "FS Unavailable"
+                setButtonStyle(toggleMainBtn, palette.surface, 0.45, palette.danger, palette.danger)
+                loggerStatusLbl.Text = "Executor does not support writefile / makefolder."
+                loggerStatusLbl.TextColor3 = palette.danger
+            elseif logger.enabled and logger.session then
+                toggleMainBtn.Text = "■ Stop Logger"
+                setButtonStyle(toggleMainBtn, palette.danger, 0.72, palette.danger, palette.danger)
+                if paused then
+                    loggerStatusLbl.Text = ("Armed (Inspector PAUSED — click Rec) • %d saved"):format(counts.total)
+                    loggerStatusLbl.TextColor3 = palette.amber
+                else
+                    loggerStatusLbl.Text = ("Recording to disk • %d saved (%d err)"):format(counts.total, counts.failed)
+                    loggerStatusLbl.TextColor3 = palette.green
+                end
+            else
+                toggleMainBtn.Text = "● Start Logger"
+                setButtonStyle(toggleMainBtn, palette.green, 0.75, palette.green, palette.green)
+                if logger.lastSession then
+                    loggerStatusLbl.Text = ("Stopped • Last session saved %d file(s)."):format(logger.lastSession.counts.total)
+                    loggerStatusLbl.TextColor3 = palette.muted
+                else
+                    loggerStatusLbl.Text = "Idle — creates a timestamped folder with Remotes / Events / HTTP."
+                    loggerStatusLbl.TextColor3 = palette.muted
+                end
+            end
+
+            basePathInput.TextEditable = not logger.enabled
+
+            if logger.enabled and logger.session then
+                sessionPathLbl.Text = "Active: " .. logger.session.rootDir .. "  (Remotes / Events / HTTP)"
+                sessionPathLbl.TextColor3 = palette.cyan
+            elseif logger.lastSession then
+                sessionPathLbl.Text = "Last: " .. logger.lastSession.rootDir
+                sessionPathLbl.TextColor3 = palette.muted
+            else
+                sessionPathLbl.Text = "Session: (not started)  •  Sub-folders: Remotes / Events / HTTP"
+                sessionPathLbl.TextColor3 = palette.muted
+            end
+
+            statCountLabels.remotes.Text = tostring(counts.remotes) .. (counts.remotes == 1 and " file" or " files")
+            statCountLabels.events.Text = tostring(counts.events) .. (counts.events == 1 and " file" or " files")
+            statCountLabels.http.Text = tostring(counts.http) .. (counts.http == 1 and " file" or " files")
+            feedSummaryLbl.Text = counts.failed > 0
+                and ("Total: %d  |  Err: %d"):format(counts.total, counts.failed)
+                or ("Total: %d"):format(counts.total)
+
+            fmtToggleBtn.Text = "Format: ." .. logger.format
+            spamToggleBtn.Text = logger.bypassSpamCap and "Spam Cap: Bypass" or "Spam Cap: UI Limit"
+            setButtonStyle(
+                spamToggleBtn,
+                logger.bypassSpamCap and palette.green or palette.surface,
+                logger.bypassSpamCap and 0.78 or 0.25,
+                logger.bypassSpamCap and palette.green or palette.muted,
+                logger.bypassSpamCap and palette.green or palette.border
+            )
+            ignoreToggleBtn.Text = logger.respectIgnore and "Ignore Rules: Respect" or "Ignore Rules: Capture All"
+            setButtonStyle(
+                ignoreToggleBtn,
+                logger.respectIgnore and palette.surface or palette.amber,
+                logger.respectIgnore and 0.25 or 0.78,
+                logger.respectIgnore and palette.text or palette.amber,
+                logger.respectIgnore and palette.border or palette.amber
+            )
+        end
+        logger.refreshUI = refreshLoggerUI
+
+        local function writeSessionManifest(sess, statusText)
+            if not canWriteFiles or not sess then return end
+            local _, localNow, utcNow = getTimestampParts()
+            local manifest = {
+                Tool = "Keta-m1n3r Inspector Logger",
+                Status = statusText,
+                PlaceId = game.PlaceId,
+                GameId = game.GameId,
+                JobId = game.JobId,
+                SessionId = sess.sessionId,
+                StartedAtLocal = sess.startedAtLocal,
+                StartedAtUtc = sess.startedAtUtc,
+                UpdatedAtLocal = localNow,
+                UpdatedAtUtc = utcNow,
+                Format = logger.format,
+                RootFolder = sess.rootDir,
+                SubFolders = {
+                    Remotes = sess.subDirs.remotes,
+                    Events = sess.subDirs.events,
+                    HTTP = sess.subDirs.http
+                },
+                Counts = {
+                    Total = sess.counts.total,
+                    Remotes = sess.counts.remotes,
+                    Events = sess.counts.events,
+                    HTTP = sess.counts.http,
+                    Failed = sess.counts.failed
+                }
+            }
+            local okJson, encoded = pcall(httpService.JSONEncode, httpService, manifest)
+            if okJson and encoded then
+                pcall(execWriteFile, sess.rootDir .. "/_session.json", encoded)
+            end
+        end
+
+        local function executeWriteJob(job)
+            local ok, err = pcall(execWriteFile, job.path, job.content)
+            if not ok then
+                job.session.counts.failed += 1
+                updateFeedRowStatus(job.uiRow, "ERR", palette.danger)
+                return false, err
+            end
+            updateFeedRowStatus(job.uiRow, job.isUpdate and "+RESP" or "SAVED", job.isUpdate and palette.cyan or palette.green)
+            return true
+        end
+
+        local function enqueueWrite(job)
+            -- Coalesce if an earlier write to the exact same path is still queued
+            for i = #logger.writeQueue, 1, -1 do
+                local existing = logger.writeQueue[i]
+                if existing.path == job.path then
+                    existing.content = job.content
+                    existing.isUpdate = existing.isUpdate or job.isUpdate
+                    return
+                end
+            end
+
+            logger.writeQueue[#logger.writeQueue + 1] = job
+            if not logger.writerRunning then
+                logger.writerRunning = true
+                task.spawn(function()
+                    while alive and #logger.writeQueue > 0 do
+                        local batch = 0
+                        while #logger.writeQueue > 0 and batch < 8 do
+                            local nextJob = table.remove(logger.writeQueue, 1)
+                            executeWriteJob(nextJob)
+                            batch += 1
+                        end
+                        if alive then
+                            refreshLoggerUI()
+                        end
+                        if #logger.writeQueue > 0 then
+                            task.wait()
+                        end
+                    end
+                    logger.writerRunning = false
+                end)
+            end
+        end
+
+        local function flushWriteQueue()
+            while #logger.writeQueue > 0 do
+                local job = table.remove(logger.writeQueue, 1)
+                executeWriteJob(job)
+            end
+        end
+
+        local function formatLogFileContent(snap, respInfo, interceptAction, editedPayloadStr)
+            if snap.format == "json" then
+                local respObj = nil
+                if respInfo then
+                    local dataLua = nil
+                    local rawBody = nil
+                    local statusCode = nil
+                    if respInfo.err then
+                        respObj = {
+                            error = tostring(respInfo.err),
+                            latencyMs = respInfo.latencyMs
+                        }
+                    elseif snap.tab == "http" then
+                        if typeof(respInfo.data) == "table" then
+                            statusCode = respInfo.data.StatusCode
+                            rawBody = typeof(respInfo.data.Body) == "string" and respInfo.data.Body or nil
+                            dataLua = shared.ToString.ToString(respInfo.data, 0)
+                        else
+                            rawBody = tostring(respInfo.data)
+                            dataLua = shared.ToString.ToString(respInfo.data, 0)
+                        end
+                        respObj = {
+                            statusCode = statusCode,
+                            latencyMs = respInfo.latencyMs,
+                            body = rawBody,
+                            dataLua = dataLua
+                        }
+                    else
+                        if respInfo.values and (respInfo.count or 0) > 0 then
+                            dataLua = respInfo.count == 1
+                                and shared.ToString.ToString(respInfo.values[1], 0)
+                                or shared.ToString.ToString(respInfo.values, 0)
+                        else
+                            dataLua = "nil"
+                        end
+                        respObj = {
+                            returnCount = respInfo.count or 0,
+                            latencyMs = respInfo.latencyMs,
+                            valuesLua = dataLua
+                        }
+                    end
+                end
+
+                local payload = {
+                    id = snap.globalSeq,
+                    categoryIndex = snap.catSeq,
+                    category = snap.categoryName,
+                    timestampLocal = snap.timestampLocal,
+                    timestampUtc = snap.timestampUtc,
+                    placeId = game.PlaceId,
+                    direction = snap.directionLabel,
+                    className = snap.className,
+                    method = snap.method,
+                    name = snap.displayName,
+                    path = snap.fullPath,
+                    url = snap.url,
+                    host = snap.host,
+                    funcName = snap.funcName,
+                    caller = snap.callerPath,
+                    blocked = snap.blocked == true,
+                    hooked = snap.hooked == true,
+                    interceptAction = interceptAction,
+                    editedPayloadLua = editedPayloadStr,
+                    code = snap.generatedCode,
+                    argsLua = snap.rawArgsStr,
+                    headersLua = snap.headersStr,
+                    body = snap.bodyStr,
+                    response = respObj
+                }
+                local okJson, encoded = pcall(httpService.JSONEncode, httpService, payload)
+                if okJson and encoded then
+                    return encoded
+                end
+                return ("{\"error\":\"JSONEncode failed\",\"name\":%q}"):format(tostring(snap.displayName))
+            end
+
+            -- Default: clean, runnable .lua file with structured metadata header & long-comment sections
+            local lines = {
+                "-- =========================================================",
+                ("-- Keta-m1n3r Inspector Log #%d (%s #%d)"):format(snap.globalSeq, snap.categoryName, snap.catSeq),
+                ("-- Timestamp:   %s (UTC: %s)"):format(snap.timestampLocal, snap.timestampUtc),
+                ("-- PlaceId:     %s"):format(tostring(game.PlaceId)),
+                ("-- Category:    %s"):format(snap.categoryName)
+            }
+
+            if snap.tab == "http" then
+                lines[#lines + 1] = ("-- Function:    %s"):format(tostring(snap.funcName or "request"))
+                lines[#lines + 1] = ("-- Method:      %s"):format(tostring(snap.method or "GET"))
+                lines[#lines + 1] = ("-- Host:        %s"):format(tostring(snap.host or ""))
+                lines[#lines + 1] = ("-- URL:         %s"):format(tostring(snap.url or ""))
+            else
+                lines[#lines + 1] = ("-- Direction:   %s"):format(snap.directionLabel)
+                lines[#lines + 1] = ("-- Class:       %s"):format(tostring(snap.className or ""))
+                lines[#lines + 1] = ("-- Method:      %s"):format(tostring(snap.method or ""))
+                lines[#lines + 1] = ("-- Name:        %s"):format(tostring(snap.displayName or ""))
+                lines[#lines + 1] = ("-- Path:        %s"):format(tostring(snap.fullPath or ""))
+                if snap.callerPath then
+                    lines[#lines + 1] = ("-- Caller:      %s"):format(snap.callerPath)
+                end
+            end
+
+            local flags = ("blocked=%s, hooked=%s"):format(tostring(snap.blocked == true), tostring(snap.hooked == true))
+            if interceptAction then
+                flags ..= ", intercept=" .. tostring(interceptAction)
+            end
+            lines[#lines + 1] = "-- Flags:       " .. flags
+            lines[#lines + 1] = "-- ========================================================="
+            lines[#lines + 1] = ""
+            lines[#lines + 1] = "-- [Generated Code]"
+            lines[#lines + 1] = snap.generatedCode or "-- (unavailable)"
+
+            if snap.tab == "http" then
+                if snap.headersStr then
+                    lines[#lines + 1] = ""
+                    lines[#lines + 1] = wrapLongComment("[HTTP Headers]", snap.headersStr)
+                end
+                if snap.bodyStr ~= nil then
+                    lines[#lines + 1] = ""
+                    lines[#lines + 1] = wrapLongComment("[HTTP Request Body]", snap.bodyStr)
+                end
+            elseif snap.rawArgsStr then
+                lines[#lines + 1] = ""
+                lines[#lines + 1] = wrapLongComment(("[Raw Arguments] (%d arg%s)"):format(snap.argCount or 0, (snap.argCount or 0) == 1 and "" or "s"), snap.rawArgsStr)
+            end
+
+            if editedPayloadStr then
+                lines[#lines + 1] = ""
+                lines[#lines + 1] = wrapLongComment("[Intercept: Forwarded Edited Payload]", editedPayloadStr)
+            end
+
+            if respInfo then
+                lines[#lines + 1] = ""
+                local latencyTag = respInfo.latencyMs and (tostring(respInfo.latencyMs) .. " ms") or "? ms"
+                if respInfo.err then
+                    lines[#lines + 1] = wrapLongComment(("[Response: ERROR] (%s)"):format(latencyTag), tostring(respInfo.err))
+                elseif snap.tab == "http" then
+                    if typeof(respInfo.data) == "table" then
+                        local statusTxt = ("HTTP %s %s"):format(tostring(respInfo.data.StatusCode or "?"), tostring(respInfo.data.StatusMessage or ""))
+                        lines[#lines + 1] = wrapLongComment(("[Response] (%s, %s)"):format(statusTxt, latencyTag), shared.ToString.ToString(respInfo.data, 0))
+                    else
+                        lines[#lines + 1] = wrapLongComment(("[Response] (%s)"):format(latencyTag), tostring(respInfo.data))
+                    end
+                else
+                    local cnt = respInfo.count or 0
+                    local valText = cnt == 0 and "nil (0 values)"
+                        or (cnt == 1 and shared.ToString.ToString(respInfo.values[1], 0) or shared.ToString.ToString(respInfo.values, 0))
+                    lines[#lines + 1] = wrapLongComment(("[Response] (%d value%s, %s)"):format(cnt, cnt == 1 and "" or "s", latencyTag), valText)
+                end
+            elseif snap.expectsResponse and not snap.blocked then
+                lines[#lines + 1] = ""
+                lines[#lines + 1] = "-- [Response] Pending..."
+            end
+
+            return table.concat(lines, "\n")
+        end
+
+        function logger.start()
+            if logger.enabled then return true end
+            if not canWriteFiles then
+                setStatus("Logger unavailable: executor missing writefile / makefolder.", palette.danger)
+                refreshLoggerUI()
+                return false
+            end
+
+            local basePath, normErr, baseParts = normalizeBasePath(basePathInput.Text)
+            if not basePath then
+                setStatus("Logger error: " .. tostring(normErr), palette.danger)
+                return false
+            end
+
+            local folderStamp, localIso, utcIso = getTimestampParts()
+            local sessionName = folderStamp
+            local rootDir = basePath .. "/" .. sessionName
+
+            if execIsFolder then
+                local suffix = 2
+                while true do
+                    local okEx, exists = pcall(execIsFolder, rootDir)
+                    if not (okEx and exists) then break end
+                    sessionName = folderStamp .. "_" .. tostring(suffix)
+                    rootDir = basePath .. "/" .. sessionName
+                    suffix += 1
+                end
+            end
+
+            local rootParts = { }
+            for _, p in baseParts do rootParts[#rootParts + 1] = p end
+            rootParts[#rootParts + 1] = sessionName
+
+            local okRoot, rootErr = ensureFolderPath(rootParts)
+            if not okRoot then
+                setStatus("Logger error: " .. tostring(rootErr), palette.danger)
+                return false
+            end
+
+            local subDirs = { }
+            for tabKey, folderName in SUBFOLDER_MAP do
+                local subParts = { }
+                for _, p in rootParts do subParts[#subParts + 1] = p end
+                subParts[#subParts + 1] = folderName
+                local okSub, subErr = ensureFolderPath(subParts)
+                if not okSub then
+                    setStatus("Logger error: " .. tostring(subErr), palette.danger)
+                    return false
+                end
+                subDirs[tabKey] = rootDir .. "/" .. folderName
+            end
+
+            clearFeedRows()
+            logger.session = {
+                sessionId = sessionName,
+                startedAtLocal = localIso,
+                startedAtUtc = utcIso,
+                rootDir = rootDir,
+                subDirs = subDirs,
+                counts = { total = 0, remotes = 0, events = 0, http = 0, failed = 0 }
+            }
+            logger.lastSession = logger.session
+            logger.enabled = true
+
+            writeSessionManifest(logger.session, "active")
+            refreshLoggerUI()
+
+            if paused then
+                setStatus("Logger armed -> " .. rootDir .. " (Inspector is paused — click Rec)", palette.amber)
+            else
+                setStatus("Logger ON -> " .. rootDir .. " (Remotes / Events / HTTP)", palette.green)
+            end
+            return true
+        end
+
+        function logger.stop(reason)
+            if not logger.enabled then return end
+            local sess = logger.session
+            logger.enabled = false
+            logger.session = nil
+
+            flushWriteQueue()
+            if sess then
+                writeSessionManifest(sess, reason == "closed" and "closed" or "stopped")
+            end
+
+            if reason ~= "closed" and alive then
+                refreshLoggerUI()
+                if sess then
+                    setStatus(("Logger stopped — saved %d file(s) to %s"):format(sess.counts.total, sess.rootDir), palette.muted)
+                end
+            end
+        end
+
+        function logger.toggle()
+            if logger.enabled then
+                logger.stop("user")
+            else
+                logger.start()
+            end
+        end
+
+        function logger.capture(item, entry)
+            if not logger.enabled or not logger.session or not canWriteFiles then return end
+            local sess = logger.session
+            local tab = item.tab
+            local subFolderName = SUBFOLDER_MAP[tab]
+            local subDir = sess.subDirs[tab]
+            if not subFolderName or not subDir then return end
+
+            sess.counts.total += 1
+            sess.counts[tab] = (sess.counts[tab] or 0) + 1
+            local globalSeq = sess.counts.total
+            local catSeq = sess.counts[tab]
+
+            local _, localIso, utcIso = getTimestampParts()
+            local fmt = logger.format
+            local ext = fmt == "json" and ".json" or ".lua"
+
+            local prefixTag
+            if tab == "remotes" then
+                prefixTag = (item.direction == "in" and "IN_" or "OUT_") .. sanitizeFsSegment(item.method or "Remote", 24)
+            elseif tab == "events" then
+                local isFn = item.method == "Invoke" or item.className == "BindableFunction"
+                prefixTag = (isFn and "FN_" or "EVT_") .. sanitizeFsSegment(item.method or "Fire", 24)
+            else
+                prefixTag = sanitizeFsSegment(item.method or "HTTP", 12)
+            end
+
+            local targetLabel = sanitizeFsSegment(item.displayName or item.shortHost or "Unknown", 54)
+            local fileName = ("%04d_%s_%s%s"):format(catSeq, prefixTag, targetLabel, ext)
+            local relPath = subFolderName .. "/" .. fileName
+            local fullPath = subDir .. "/" .. fileName
+
+            local sourceObj = entry or item
+            local okCode, genCode = pcall(buildStandaloneCode, sourceObj)
+            if not okCode then
+                genCode = "-- Code generation error: " .. tostring(genCode)
+            end
+
+            local rawArgsStr = nil
+            local headersStr = nil
+            local bodyStr = nil
+            if tab == "http" then
+                if item.headers ~= nil then
+                    headersStr = shared.ToString.ToString(item.headers, 0)
+                end
+                if item.body ~= nil then
+                    bodyStr = typeof(item.body) == "string" and item.body or shared.ToString.ToString(item.body, 0)
+                end
+            else
+                rawArgsStr = shared.ToString.ToString(item.args or { }, 0)
+            end
+
+            local callerPath = nil
+            if item.caller then
+                local okC, cStr = pcall(function()
+                    return item.caller:GetFullName()
+                end)
+                callerPath = okC and cStr or tostring(item.caller)
+            end
+
+            local dirLabel = tab == "remotes"
+                and (item.direction == "in" and "Server -> Client (IN)" or "Client -> Server (OUT)")
+                or (tab == "events" and "Client Bindable" or "HTTP Outgoing")
+
+            local snap = {
+                format = fmt,
+                tab = tab,
+                categoryName = subFolderName,
+                globalSeq = globalSeq,
+                catSeq = catSeq,
+                timestampLocal = localIso,
+                timestampUtc = utcIso,
+                directionLabel = dirLabel,
+                className = item.className,
+                method = item.method,
+                displayName = item.displayName,
+                fullPath = item.fullPath,
+                url = item.url,
+                host = item.host,
+                funcName = item.funcName,
+                callerPath = callerPath,
+                blocked = item.blocked,
+                hooked = item.hooked,
+                expectsResponse = item.expectsResponse,
+                argCount = item.argCount,
+                generatedCode = genCode,
+                rawArgsStr = rawArgsStr,
+                headersStr = headersStr,
+                bodyStr = bodyStr
+            }
+
+            local initialContent = formatLogFileContent(snap, nil, nil, nil)
+            local uiRow = addFeedRow(tab, relPath, fullPath)
+            enqueueWrite({
+                session = sess,
+                path = fullPath,
+                content = initialContent,
+                uiRow = uiRow,
+                isUpdate = false
+            })
+
+            refreshLoggerUI()
+
+            -- Watch for async response or intercept resolution to enrich the saved file
+            local respHolder = item.responseHolder
+            local intRec = item.interceptRecord
+            if (snap.expectsResponse and respHolder) or intRec then
+                task.spawn(function()
+                    local tStart = os.clock()
+                    local maxWait = 45
+                    while alive and (os.clock() - tStart) < maxWait do
+                        local intDone = (not intRec) or (intRec.action ~= nil)
+                        local respDone = (not (snap.expectsResponse and respHolder))
+                            or (intRec and intRec.action == "drop")
+                            or respHolder.done
+                        if intDone and respDone then
+                            break
+                        end
+                        task.wait(0.05)
+                    end
+
+                    local finalAction = intRec and intRec.action or nil
+                    local editedStr = nil
+                    if finalAction == "edited" and intRec and intRec.edited ~= nil then
+                        editedStr = shared.ToString.ToString(intRec.edited, 0)
+                    end
+
+                    local finalResp = nil
+                    if respHolder and respHolder.done then
+                        finalResp = {
+                            values = respHolder.values,
+                            count = respHolder.count,
+                            data = respHolder.data,
+                            err = respHolder.err,
+                            latencyMs = respHolder.latencyMs
+                        }
+                    elseif finalAction == "drop" then
+                        finalResp = { err = "Dropped by interceptor", latencyMs = 0 }
+                    end
+
+                    if finalResp or finalAction then
+                        local updatedContent = formatLogFileContent(snap, finalResp, finalAction, editedStr)
+                        enqueueWrite({
+                            session = sess,
+                            path = fullPath,
+                            content = updatedContent,
+                            uiRow = uiRow,
+                            isUpdate = true
+                        })
+                    end
+                end)
+            end
+        end
+
+        -- Logger UI Handlers
+        cons[#cons + 1] = toggleMainBtn.MouseButton1Click:Connect(function()
+            logger.toggle()
+        end)
+
+        cons[#cons + 1] = copySessionBtn.MouseButton1Click:Connect(function()
+            local targetPath = (logger.session and logger.session.rootDir)
+                or (logger.lastSession and logger.lastSession.rootDir)
+                or basePathInput.Text
+            clipboard(tostring(targetPath or ""))
+            shared:FlashButton(copySessionBtn, "Copied!")
+        end)
+
+        cons[#cons + 1] = fmtToggleBtn.MouseButton1Click:Connect(function()
+            logger.format = logger.format == "lua" and "json" or "lua"
+            refreshLoggerUI()
+        end)
+
+        cons[#cons + 1] = spamToggleBtn.MouseButton1Click:Connect(function()
+            logger.bypassSpamCap = not logger.bypassSpamCap
+            refreshLoggerUI()
+        end)
+
+        cons[#cons + 1] = ignoreToggleBtn.MouseButton1Click:Connect(function()
+            logger.respectIgnore = not logger.respectIgnore
+            refreshLoggerUI()
+        end)
+    end)()
+
+    -- =========================================================
+    -- UI REFRESH & SELECTION LOGIC
+    -- =========================================================
     local function countRules()
         local n = 0
         for _, map in { rules.block, rules.ignore, rules.hookArgs, rules.intercept } do
@@ -12685,6 +13800,9 @@ return function(shared, page)
         end
 
         subTabButtons.rules.Text = "Rules (" .. tostring(countRules()) .. ")"
+        if logger.refreshUI then
+            logger.refreshUI()
+        end
         dirGroup.Visible = activeTab == "remotes"
         for dir, btn in dirButtons do
             local active = remoteDirFilter == dir
@@ -12843,6 +13961,9 @@ return function(shared, page)
         responseView.Visible = subId == "response"
         codeView.Visible = subId == "code"
         rulesView.Visible = subId == "rules"
+        if logger.view then
+            logger.view.Visible = subId == "logger"
+        end
 
         for id, btn in subTabButtons do
             local active = id == subId
@@ -12859,6 +13980,8 @@ return function(shared, page)
             refreshResponsePane()
         elseif subId == "rules" then
             refreshRulesView()
+        elseif subId == "logger" and logger.refreshUI then
+            logger.refreshUI()
         end
     end
 
@@ -13241,8 +14364,16 @@ return function(shared, page)
 
         local speedKey = item.target or item.shortHost or item.displayName
         if not item.interceptRecord then
-            if isTargetIgnored(item.target, item.nameKey) then return end
+            if isTargetIgnored(item.target, item.nameKey) then
+                if logger.enabled and not logger.respectIgnore then
+                    logger.capture(item, nil)
+                end
+                return
+            end
             if settings.Ignore_spammy_logs and (tonumber(logSpeed[speedKey]) or 0) > spamLimit then
+                if logger.enabled and logger.bypassSpamCap then
+                    logger.capture(item, nil)
+                end
                 return
             end
             logSpeed[speedKey] = (tonumber(logSpeed[speedKey]) or 0) + 1
@@ -13302,6 +14433,9 @@ return function(shared, page)
         end
 
         createLogRow(entry)
+        if logger.enabled then
+            logger.capture(item, entry)
+        end
         refreshTopBar()
         refreshStreamVisibility()
 
@@ -13353,9 +14487,10 @@ return function(shared, page)
         end
     end)
 
-    -- Release any held intercepts on close so the game never deadlocks
+    -- Release any held intercepts and flush active logger session on close
     cons[#cons + 1] = shared.OnCloseEvent.Event:Connect(function()
         alive = false
+        pcall(logger.stop, "closed")
         for entry, rec in heldIntercepts do
             rec.action = "original"
             heldIntercepts[entry] = nil
@@ -13427,6 +14562,10 @@ return function(shared, page)
     cons[#cons + 1] = recordBtn.MouseButton1Click:Connect(function()
         paused = not paused
         refreshTopBar()
+    end)
+
+    cons[#cons + 1] = loggerBtn.MouseButton1Click:Connect(function()
+        logger.toggle()
     end)
 
     cons[#cons + 1] = interceptBtn.MouseButton1Click:Connect(function()
